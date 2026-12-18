@@ -195,12 +195,22 @@ test('bulk headings, stack prices and listing prices follow the same currency di
                     short: { ...labels.short, exalted: '短い名前' } };
   for (const compact of [false, true]) {
     const { data } = localize(example(), { ...options, compact });
+    assert.deepEqual(data.bulk, { exalt: '短い名前', chaos: 'カオス', div: '神' });
     const dict = compact ? data.short : data.names;
     assert.equal(dict.exalt, compact ? '短い名前' : '高貴なオーブ');
     assert.equal(dict.exalt, dict.exalted);
     assert.equal(dict.exalt, dict.ex);
     assert.equal(dict.div, dict.divine);
     assert.equal(dict.c, dict.chaos);
+  }
+});
+
+test('bulk labels stay abbreviated without changing full names or the selected stack mode', () => {
+  for (const compact of [false, true]) {
+    const { data } = localize(example(), { ...labels, compact, short: {} });
+    assert.deepEqual(data.bulk, { exalt: '高貴', chaos: 'カオス', div: '神' });
+    assert.equal(data.names.exalted, 'テスト exalted');
+    assert.equal(data.compact, compact);
   }
 });
 
