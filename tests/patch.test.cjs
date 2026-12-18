@@ -94,6 +94,21 @@ test('check is read-only, apply changes just index.html, restore is byte exact',
   assert.equal(fs.readFileSync(exe, 'utf8'), 'placeholder');
 });
 
+test('the packaged default is compact, while a custom default and an applied mode take precedence', t => {
+  const { run } = fixture(t);
+  const check = (config = labels) => {
+    const preview = {};
+    run('check', { readLabels: () => config, report: fields => Object.assign(preview, fields) });
+    return preview;
+  };
+  assert.equal(check().compact, true);
+  assert.equal(check({ ...labels, compact: false }).compact, false);
+  run('apply', { compact: false });
+  assert.equal(check().compact, false);
+  run('restore');
+  assert.equal(check().compact, true);
+});
+
 test('previews are read-only and selecting either display mode survives a fresh check', t => {
   const { run, read, backupDir } = fixture(t);
   const original = read();
@@ -231,6 +246,36 @@ function displayExample(options, elements) {
   });
   return el => update([{ target: el.firstChild, addedNodes: [] }]);
 }
+
+test('async currency changes in #price-window keep the bulk heading short in both modes', () => {
+  for (const compact of [false, true]) {
+    const text = { nodeType: 3, data: 'exalt' };
+    const label = { firstChild: text, childNodes: [text], matches: selector => selector === 'span' };
+    text.parentElement = label;
+    // The real header has div.flex.pl-1 inside a table row, outside the rate popup.
+    const cells = [label, { textContent: '\u2009/\u2009' }, { textContent: '一括' }];
+    const ratio = {
+      firstElementChild: label, children: cells, childNodes: cells, isConnected: true,
+      matches: selector => selector.includes('#price-window div.pl-1'),
+      toggleAttribute() {}
+    };
+    const row = {
+      isConnected: true, matches: selector => selector === 'tr',
+      closest: selector => selector === 'table.table-stripped' ? {} : null,
+      querySelector: selector => selector.includes('th.trade-table-heading') ? ratio : null
+    };
+    label.closest = selectors => [ratio, row].find(el =>
+      selectors.split(',').some(selector => el.matches(selector.trim())));
+    const refresh = displayExample({ ...labels, compact }, [row]);
+    assert.equal(text.data, '高貴');
+    for (const [key, expected] of [['div', '神'], ['exalt', '高貴'], ['chaos', 'カオス']]) {
+      text.data = key;
+      refresh(label);
+      assert.equal(text.data, expected);
+    }
+    assert.equal(cells[2].textContent, '一括');
+  }
+});
 
 test('rate rows always use short units, even after a live update or with an older dictionary', () => {
   for (const compact of [false, true]) {
