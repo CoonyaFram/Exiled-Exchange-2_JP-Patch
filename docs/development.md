@@ -33,4 +33,6 @@ Get-FileHash -Algorithm SHA256 -LiteralPath ./dist/EE2-JP-Windows.zip
 
 公開するコミットに `vX.Y.Z` 形式のタグを付けて GitHub にプッシュすると、[Windows release](../.github/workflows/release.yml) がテストとビルドを実行します。タグとアセンブリのバージョンが一致し、ZIP の全ファイルを照合できた場合に ZIP と SHA-256 を GitHub Releases に公開します。通常のブランチへのプッシュでは公開されません。
 
+既存のタグにリリースが作成されなかった場合は、`main` の `.github/release-tag` をそのタグ名に更新してプッシュする方法もあります。このファイルを変更した場合に限り、`main` から指定のタグを取り出して公開処理を開始します。すでに公開された配布物は上書きしません。
+
 配布物は GitHub Actions 上でビルドされます。ビルド日時などが異なるローカル版とハッシュが一致するとは限りません。ダウンロードした ZIP は同じリリースの `.sha256` と照合してください。

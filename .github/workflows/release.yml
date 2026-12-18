@@ -3,7 +3,11 @@ name: Windows release
 on:
   push:
     tags:
-      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v*.*.*'
+    branches: [main]
+    # Path filters only apply to branch pushes. Allow an existing tag to be
+    # published without deleting, rewriting or re-creating it.
+    paths: ['.github/release-tag']
 
 permissions:
   contents: write
@@ -16,18 +20,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Select the tagged sources
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($env:GITHUB_REF_TYPE -eq 'branch') {
+            $tag = (Get-Content -LiteralPath .github/release-tag -Raw).Trim()
+          }
+          if ($tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected a version tag' }
+          $ref = "refs/tags/$tag"
+          git merge-base --is-ancestor $ref HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Tag missing or outside the selected history' }
+          git checkout --detach $ref
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to check out the tagged commit' }
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
       - name: Test with a synthetic archive
         shell: pwsh
         run: node --test ./tests/patch.test.cjs
       - name: Build and verify the Windows ZIP
         shell: pwsh
-        run: ./scripts/package.ps1 -Tag $env:GITHUB_REF_NAME
+        run: ./scripts/package.ps1 -Tag $env:RELEASE_TAG
       - name: Publish ZIP and SHA-256
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = $env:GITHUB_REF_NAME
+          $tag = $env:RELEASE_TAG
           gh release create $tag ./dist/EE2-JP-Windows.zip ./dist/EE2-JP-Windows.zip.sha256 `
             --repo $env:GITHUB_REPOSITORY --verify-tag --title "EE2 日本語化パッチ $tag" `
             --notes-file "docs/releases/$tag.md"
