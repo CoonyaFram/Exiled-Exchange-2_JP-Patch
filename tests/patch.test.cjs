@@ -12,7 +12,7 @@ const { classify } = require('../lib/bridge.cjs');
 const { localize } = require('../lib/localize.cjs');
 const labels = require('../labels.json');
 
-function example(version = '0.0.1', html = '<body><main id="app"></main></body>') {
+function example(version = '0.0.1', html = '<body><main id="app"></main></body>', bulk = true) {
   const header = { files: {} };
   const parts = [];
   let offset = 0;
@@ -33,6 +33,7 @@ function example(version = '0.0.1', html = '<body><main id="app"></main></body>'
   add('package.json', JSON.stringify({ name: 'exiled-exchange-2', version, main: 'main.js' }));
   add('index.html', html);
   add('assets/test.js', '// table-stripped account-status .priceCurrency .normalizedPriceCurrency');
+  if (bulk) add('assets/bulk.js', '// trade-table-heading xchgExalted trade_result.you_have trade_result.stack');
   add('data/ja/items.ndjson', ['transmute', 'aug', 'regal', 'exalted', 'chaos', 'divine']
     .map(tradeTag => JSON.stringify({ name: 'テスト ' + tradeTag, tradeTag })).join('\n'));
   const json = Buffer.from(JSON.stringify(header));
@@ -187,6 +188,30 @@ test('refuses a corrupt backup or an unknown modification', t => {
   fs.writeFileSync(target, unknown);
   assert.throws(() => run('apply'), /記録/);
   assert.deepEqual(read(), unknown);
+});
+
+test('bulk headings, stack prices and listing prices follow the same currency dictionary', () => {
+  const options = { ...labels, names: { exalted: '高貴なオーブ', divine: '神のオーブ' },
+                    short: { ...labels.short, exalted: '短い名前' } };
+  for (const compact of [false, true]) {
+    const { data } = localize(example(), { ...options, compact });
+    const dict = compact ? data.short : data.names;
+    assert.equal(dict.exalt, compact ? '短い名前' : '高貴なオーブ');
+    assert.equal(dict.exalt, dict.exalted);
+    assert.equal(dict.exalt, dict.ex);
+    assert.equal(dict.div, dict.divine);
+    assert.equal(dict.c, dict.chaos);
+  }
+});
+
+test('unknown bulk view reports the need to update before any file is changed', t => {
+  const initial = example('0.0.5', undefined, false);
+  const { run, read, backupDir } = fixture(t, initial);
+  let phase;
+  assert.throws(() => run('apply', { report: e => { phase = e.phase ?? phase; } }),
+    error => classify(error, phase) === 'update' && /未対応/.test(error.message));
+  assert.deepEqual(read(), initial);
+  assert.equal(fs.existsSync(backupDir), false);
 });
 
 test('custom currency labels are escaped and bad settings are reported separately', () => {

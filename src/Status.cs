@@ -39,7 +39,7 @@ namespace Ee2JP {
                     return new Status("表示の変更はまだ反映されていません",
                         "現在は"+(r.activeCompact.Value ? "短縮表示" : "通常表示")+"です。「変更を再適用」で"+r.DisplayMode+"に切り替わります。",Amber,Reload);
                 if (r.kind=="outdated")
-                    return new Status("適用済み・再適用できます","辞書またはパッチの内容が変わりました。再適用すると現在の設定が反映されます。",Amber,Reload);
+                    return new Status("日本語化の更新があります","「変更を再適用」で、選択した表示形式のまま新しいパッチと辞書を反映できます。",Amber,Reload);
                 if (r.kind=="current")
                     return new Status(r.lastOperation=="applied" ? "日本語化を適用しました" : "日本語化は適用済みです",
                         r.DisplayMode+"を適用中です。いつものショートカットから EE2 を起動できます。",Mint,Tick);
