@@ -19,11 +19,24 @@ namespace Ee2JP {
         public string hash { get; set; }
         public string reason { get; set; }
         public string[] preview { get; set; }
+        public string[] shortPreview { get; set; }
+        public string labelsHash { get; set; }
+        public bool compact { get; set; }
+        public bool? activeCompact { get; set; }
+        public bool Chosen;
+        public bool HasPreview { get {
+            return (kind=="ready" || kind=="current" || kind=="outdated") &&
+                preview!=null && preview.Length==3 && shortPreview!=null && shortPreview.Length==3 &&
+                Regex.IsMatch(labelsHash ?? "", "^[0-9a-f]{64}$");
+        }}
+        public bool ModeChanged { get { return activeCompact.HasValue && activeCompact.Value!=compact; }}
+        public string DisplayMode { get { return compact ? "短縮表示" : "通常表示"; }}
         public string unit { get; set; }
         public bool? running { get; set; }
         public string lastOperation { get; set; }
         public bool CanApply { get {
-            return running == false && (kind == "ready" || kind == "outdated") &&
+            return running == false && HasPreview &&
+                (kind == "ready" || kind == "outdated" || (kind == "current" && ModeChanged)) &&
                 Regex.IsMatch(hash ?? "", "^[0-9a-f]{64}$");
         }}
         public bool CanRestore { get {
@@ -107,6 +120,8 @@ namespace Ee2JP {
 
                 var bridge = Path.Combine(tool,"lib","bridge.cjs");
                 string args = "\"" + bridge + "\" " + mode + (mode == "check" ? "" : " " + previous.hash);
+                if (mode=="apply")
+                    args += (previous.compact ? " compact " : " full ") + previous.labelsHash;
                 var start = new ProcessStartInfo(exe,args) {
                     WorkingDirectory = tool, UseShellExecute = false, CreateNoWindow = true,
                     RedirectStandardOutput = true, RedirectStandardError = true,
@@ -143,7 +158,13 @@ namespace Ee2JP {
                 if (!owner) return Error(new Report(),"other","別の画面で処理中です。");
                 try {
                     var r = Execute(mode,previous);
-                    if (mode == "check") return r;
+                    if (mode == "check") {
+                        if (previous!=null && previous.Chosen && previous.hash==r.hash && previous.root==r.root && r.HasPreview) {
+                            r.compact=previous.compact;
+                            r.Chosen=true;
+                        }
+                        return r;
+                    }
                     // Always read the on-disk state again. Never claim success based on a button click.
                     var fresh = Execute("check",null);
                     if (r.kind=="applied" || r.kind=="restored" || r.kind=="current" || r.kind=="clean") {

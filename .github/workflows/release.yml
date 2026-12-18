@@ -50,3 +50,17 @@ jobs:
           gh release create $tag ./dist/EE2-JP-Windows.zip ./dist/EE2-JP-Windows.zip.sha256 `
             --repo $env:GITHUB_REPOSITORY --verify-tag --title "EE2 日本語化パッチ $tag" `
             --notes-file "docs/releases/$tag.md"
+      - name: Update the v5.0.0 description without replacing its download
+        if: env.RELEASE_TAG == 'v5.1.0'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+          $prior = git show v5.0.0:docs/releases/v5.0.0.md
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read the original release notes' }
+          $published = gh release view v5.0.0 --repo $env:GITHUB_REPOSITORY --json body
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read the published release notes' }
+          $body = ($published | ConvertFrom-Json).body.Replace("`r", "").TrimEnd()
+          if ($body -cne ($prior -join "`n").TrimEnd()) { throw 'The published notes changed since v5.0.0' }
+          gh release edit v5.0.0 --repo $env:GITHUB_REPOSITORY --notes-file docs/releases/v5.0.0.md

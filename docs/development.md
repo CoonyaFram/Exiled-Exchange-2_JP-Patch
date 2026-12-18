@@ -12,13 +12,13 @@
 
 ## 回帰テスト
 
-開発用に Node.js 22 または 24 を使用します。追加パッケージは不要です。
+テストの実行には Node.js 22 または 24 を使用します。
 
 ```powershell
 node --test ./tests/patch.test.cjs
 ```
 
-テストは `dist` 内に作成した架空のパッケージだけを使用します。実際の EE2 は不要です。適用前の状態確認、再適用、復元、バージョン変更、未対応のレイアウト、処理中のファイル変更、バックアップ破損、辞書の入力を検証します。
+テストは `dist` 内に作成した架空のパッケージだけを使用します。通常表示と短縮表示のプレビュー、適用した形式の読み取り、再適用、復元、バージョン変更、未対応のレイアウト、処理中のファイル変更、バックアップ破損、辞書の入力を検証します。
 
 ## 配布版の作成
 
@@ -27,7 +27,7 @@ node --test ./tests/patch.test.cjs
 3. テストを実行し、PowerShell 7 で下記のように対象バージョンの ZIP を検証します。
 
 ```powershell
-./scripts/package.ps1 -Tag v5.0.0
+./scripts/package.ps1 -Tag v5.1.0
 Get-FileHash -Algorithm SHA256 -LiteralPath ./dist/EE2-JP-Windows.zip
 ```
 

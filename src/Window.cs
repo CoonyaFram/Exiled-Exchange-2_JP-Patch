@@ -13,7 +13,7 @@ using System.Windows.Shapes;
 [assembly: AssemblyTitle("EE2 日本語化ツール")]
 [assembly: AssemblyProduct("EE2-JP")]
 [assembly: AssemblyDescription("Exiled Exchange 2 の価格チェックに日本語の通貨名を表示する非公式ツール")]
-[assembly: AssemblyVersion("5.0.0.0")]
+[assembly: AssemblyVersion("5.1.0.0")]
 
 namespace Ee2JP {
     internal sealed class Ui {
@@ -36,6 +36,8 @@ namespace Ee2JP {
             View.MaxHeight = SystemParameters.WorkArea.Height;
             View.MaxWidth = SystemParameters.WorkArea.Width;
             Btn("Refresh").Click += (s,e) => Begin("check");
+            Get<RadioButton>("Full").Checked += (s,e) => Choose(false);
+            Get<RadioButton>("Compact").Checked += (s,e) => Choose(true);
             Btn("Apply").Click += (s,e) => OpenDialog("apply");
             Btn("Restore").Click += (s,e) => OpenDialog("restore");
             Btn("Details").Click += (s,e) => OpenDialog("details");
@@ -65,6 +67,7 @@ namespace Ee2JP {
             if (mode!="check" && (state==null ||
                 !(mode=="apply" && state.CanApply || mode=="restore" && state.CanRestore))) return;
             busy=true;
+            Get<Border>("ModePicker").IsEnabled=false;
             foreach (string k in new[]{"Apply","Restore","Refresh","Details","CopyError"}) Btn(k).IsEnabled=false;
             Get<ProgressBar>("Progress").Visibility=Visibility.Visible;
             string verb = mode=="apply" ? "日本語化を適用しています" :
@@ -91,8 +94,20 @@ namespace Ee2JP {
             Get<System.Windows.Shapes.Path>("Symbol").Stroke=BrushOf(s.Color);
         }
 
+        void Choose(bool compact) {
+            if (busy || dialog!=null || state==null || !state.HasPreview || state.compact==compact) return;
+            // Only update the view. The worker is invoked after explicit confirmation.
+            state.compact=compact;
+            state.Chosen=true;
+            state.lastOperation=null;
+            Show(state);
+        }
+
         internal void Show(Report r) {
             state=r;
+            Get<Border>("ModePicker").IsEnabled=r.HasPreview;
+            Get<RadioButton>("Full").IsChecked=r.HasPreview && !r.compact;
+            Get<RadioButton>("Compact").IsChecked=r.HasPreview && r.compact;
             var s=Status.Describe(r);
             SetHeading(s);
             Get<ProgressBar>("Progress").Visibility=Visibility.Hidden;
@@ -108,7 +123,8 @@ namespace Ee2JP {
             SetRows(r);
             Btn("CopyError").Content="診断情報をコピー";
             Btn("CopyError").IsEnabled=Btn("Details").IsEnabled=Btn("Refresh").IsEnabled=true;
-            Btn("Apply").Content=r.kind=="outdated"?"変更を再適用":r.kind=="current"?"適用済み":"日本語化を適用";
+            Btn("Apply").Content=r.kind=="outdated" || r.ModeChanged ? "変更を再適用" :
+                r.kind=="current" ? "適用済み" : "日本語化を適用";
             Btn("Apply").IsEnabled=r.CanApply;
             Btn("Restore").IsEnabled=r.CanRestore;
             if (r.CanRestore && !r.CanApply) {
@@ -128,7 +144,7 @@ namespace Ee2JP {
         void SetRows(Report r) {
             var rows=Get<StackPanel>("Rows");
             rows.Children.Clear();
-            string[] names=r!=null && r.preview!=null && r.preview.Length==3 ? r.preview : null;
+            string[] names=r!=null && r.HasPreview ? (r.compact ? r.shortPreview : r.preview) : null;
             var amounts = new[]{"0.3","0.3","1"};
             var codes = new[]{"TRANSMUTE","AUG","REGAL"};
             for(int i=0;i<3;i++) {
@@ -152,9 +168,11 @@ namespace Ee2JP {
         internal string Diagnostics() {
             var r=state;
             var text=new StringBuilder();
-            text.AppendLine("EE2-JP v5.0　"+Status.Describe(r).Title);
+            text.AppendLine("EE2-JP v5.1　"+Status.Describe(r).Title);
             text.AppendLine("EE2　"+(r.version??"不明")+"　"+Status.Running(r));
             text.AppendLine("適用状態　"+Status.Phase(r));
+            if (r.activeCompact.HasValue) text.AppendLine("適用中の表示　"+(r.activeCompact.Value?"短縮表示":"通常表示"));
+            if (r.HasPreview) text.AppendLine("選択中の表示　"+r.DisplayMode);
             text.AppendLine("バックアップ　"+Status.Backup(r));
             text.AppendLine("判定　"+r.kind+" / "+(r.phase??"start"));
             if (!String.IsNullOrWhiteSpace(r.reason)) text.AppendLine("詳細　"+r.reason);
@@ -175,10 +193,12 @@ namespace Ee2JP {
             bool details=mode=="details", apply=mode=="apply";
             returnFocus=Btn(details?"Details":apply?"Apply":"Restore");
             Get<StackPanel>("Base").IsEnabled=false;
-            Text("Prompt").Text=details?"詳細情報":apply?"日本語化を適用しますか？":"適用前の状態に戻しますか？";
+            Text("Prompt").Text=details?"詳細情報":apply?state.DisplayMode+"で適用しますか？":"適用前の状態に戻しますか？";
             Text("PromptBody").Visibility=details?Visibility.Collapsed:Visibility.Visible;
             Text("PromptBody").Text="Exiled Exchange 2  v"+state.version+"\n\n"+(apply?
-                "元のファイルをバックアップし、価格欄の通貨名を日本語にします。EE2 の exe と設定は変更しません。":
+                "価格欄の表示例　1 "+(state.compact ? state.shortPreview[0] : state.preview[0])+" (0.3 "+state.unit+")\n"+
+                (state.patch=="on" ? "最初のバックアップを残したまま、表示を更新します。" :
+                 "元のファイルをバックアップしてから、通貨名を日本語にします。"):
                 "このバージョンのバックアップを照合し、価格欄を元の表示に戻します。EE2 の設定はそのままです。");
             Get<TextBox>("ReportBox").Margin=new Thickness(0,14,0,0);
             Get<TextBox>("ReportBox").Visibility=details?Visibility.Visible:Visibility.Collapsed;

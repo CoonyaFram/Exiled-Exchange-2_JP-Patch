@@ -35,11 +35,14 @@ namespace Ee2JP {
                 if (r.running == true)
                     return new Status(Phase(r) + "　·　EE2 が起動中です",
                         "変更するには、タスクトレイから EE2 を終了して「再確認」を押してください。",Amber,Alert);
+                if (r.ModeChanged)
+                    return new Status("表示の変更はまだ反映されていません",
+                        "現在は"+(r.activeCompact.Value ? "短縮表示" : "通常表示")+"です。「変更を再適用」で"+r.DisplayMode+"に切り替わります。",Amber,Reload);
                 if (r.kind=="outdated")
                     return new Status("適用済み・再適用できます","辞書またはパッチの内容が変わりました。再適用すると現在の設定が反映されます。",Amber,Reload);
                 if (r.kind=="current")
                     return new Status(r.lastOperation=="applied" ? "日本語化を適用しました" : "日本語化は適用済みです",
-                        "いつもの EE2 ショートカットから起動できます。",Mint,Tick);
+                        r.DisplayMode+"を適用中です。いつものショートカットから EE2 を起動できます。",Mint,Tick);
                 return new Status(r.lastOperation=="restored" ? "元の状態に戻しました" : "日本語化は未適用です",
                     r.backup=="verified" ? "このバージョンのバックアップを確認しました。再び適用できます。" :
                     "適用時に元のファイルを自動でバックアップします。",Blue,Line);

@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="EE2 日本語化ツール  v5.0" Width="656" SizeToContent="Height" ResizeMode="CanMinimize"
+ Title="EE2 日本語化ツール  v5.1" Width="656" SizeToContent="Height" ResizeMode="CanMinimize"
  WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True"
  TextOptions.TextFormattingMode="Display" FontFamily="Yu Gothic UI, Meiryo UI, Segoe UI" FontSize="14"
  Foreground="#F1F4FA" Background="#111925" Language="ja-JP">
@@ -31,6 +31,44 @@
   <Style x:Key="Gold" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
    <Setter Property="Background" Value="#F1C77F"/><Setter Property="BorderBrush" Value="#F1C77F"/>
    <Setter Property="Foreground" Value="#261E13"/><Setter Property="MinWidth" Value="152"/>
+  </Style>
+  <Style x:Key="DisplayChoice" TargetType="RadioButton">
+   <Setter Property="Foreground" Value="#B8C7DD"/>
+   <Setter Property="FontSize" Value="14"/>
+   <Setter Property="Height" Value="33"/>
+   <Setter Property="MinWidth" Value="106"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="RadioButton">
+      <Border Name="choice" BorderThickness="1" CornerRadius="6" Background="Transparent" Padding="9,0">
+       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Path Name="tick" Data="M1,7 L5,11 13,2" Stroke="#112A43" StrokeThickness="1.9"
+         StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="0,0,7,0"
+         Width="14" Height="13" VerticalAlignment="Center" Visibility="Collapsed"/>
+        <ContentPresenter VerticalAlignment="Center"/>
+       </StackPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="choice" Property="Background" Value="#2D3D52"/>
+       </Trigger>
+       <Trigger Property="IsChecked" Value="True">
+        <Setter TargetName="choice" Property="Background" Value="#A6D0FF"/>
+        <Setter TargetName="tick" Property="Visibility" Value="Visible"/>
+        <Setter Property="Foreground" Value="#112A43"/>
+       </Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True">
+        <Setter TargetName="choice" Property="BorderBrush" Value="#FFFFFF"/>
+       </Trigger>
+       <Trigger Property="IsEnabled" Value="False">
+        <Setter TargetName="choice" Property="Opacity" Value="0.55"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
   </Style>
   <Style x:Key="Fine" TargetType="TextBlock">
    <Setter Property="Foreground" Value="#A6B5C9"/><Setter Property="FontSize" Value="13"/>
@@ -100,7 +138,18 @@
     </Border>
     <Grid Margin="26,21,26,23">
      <StackPanel Name="Example">
-      <TextBlock FontSize="15" FontWeight="SemiBold" Margin="2,0,0,10">価格欄の表示例</TextBlock>
+      <Grid Margin="2,0,0,11">
+       <TextBlock FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center">価格欄の表示例</TextBlock>
+       <Border Name="ModePicker" IsEnabled="False" HorizontalAlignment="Right" Padding="3" CornerRadius="9"
+         Background="#172232" BorderBrush="#34465F" BorderThickness="1">
+        <StackPanel Orientation="Horizontal" AutomationProperties.Name="通貨名の表示形式">
+         <RadioButton Name="Full" GroupName="PriceMode" Style="{StaticResource DisplayChoice}" Content="通常表示"
+          ToolTip="例　変成のオーブ"/>
+         <RadioButton Name="Compact" GroupName="PriceMode" Style="{StaticResource DisplayChoice}" Content="短縮表示"
+          ToolTip="例　変成"/>
+        </StackPanel>
+       </Border>
+      </Grid>
       <Border Style="{StaticResource Panel}" Background="#172232">
        <StackPanel Name="Rows"/>
       </Border>
@@ -127,7 +176,7 @@
    </StackPanel>
   </ScrollViewer>
   <Grid Name="Dialog" Background="#BE080D17" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
-   <Border Width="500" MaxWidth="{Binding ActualWidth, ElementName=Dialog}" VerticalAlignment="Center" HorizontalAlignment="Center"
+   <Border MaxWidth="500" Margin="16,0" VerticalAlignment="Center" HorizontalAlignment="Stretch"
     Style="{StaticResource Panel}" BorderBrush="#45566E" Padding="23,21,23,22">
     <StackPanel>
      <TextBlock Name="Prompt" FontSize="19" FontWeight="Bold" TextWrapping="Wrap"/>

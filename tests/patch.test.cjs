@@ -83,12 +83,60 @@ test('check is read-only, apply changes just index.html, restore is byte exact',
   }
   assert.equal(run('check').outcome, 'current');
   assert.equal(run('apply').outcome, 'current');
-  const change = { readLabels: () => ({ ...labels, compact: !labels.compact }) };
+  const change = { readLabels: () => ({ ...labels, names: { aug: '増強テスト' } }) };
   assert.equal(run('check', change).outcome, 'outdated');
   assert.equal(run('apply', change).backup, first.backup);
   assert.equal(run('restore', { readLabels: () => assert.fail('restore needs no dictionary') }).outcome, 'restored');
   assert.deepEqual(read(), original);
   assert.equal(fs.readFileSync(exe, 'utf8'), 'placeholder');
+});
+
+test('previews are read-only and selecting either display mode survives a fresh check', t => {
+  const { run, read, backupDir } = fixture(t);
+  const original = read();
+  const config = { ...labels, names: { transmute: '変成のオーブ' }, short: { ...labels.short, aug: '増' } };
+  const check = () => {
+    const values = {};
+    const result = run('check', { readLabels: () => config, report: fields => Object.assign(values, fields) });
+    return { ...values, ...result };
+  };
+  const ready = check();
+  assert.equal(ready.activeCompact, null);
+  assert.equal(ready.compact, labels.compact);
+  assert.deepEqual(ready.preview, ['変成のオーブ', 'テスト aug', 'テスト regal']);
+  assert.deepEqual(ready.shortPreview, ['変成', '増', '王者']);
+  assert.equal(ready.unit, '高貴');
+  assert.deepEqual(read(), original);
+  assert.equal(fs.existsSync(backupDir), false);
+  let backup;
+  for (const compact of [true, false, true]) {
+    const before = check();
+    const result = run('apply', { compact, readLabels: () => config, expectedLabelsHash: before.labelsHash });
+    assert.equal(result.outcome, 'applied');
+    assert.deepEqual(read(), localize(original, { ...config, compact }).bytes);
+    backup ??= result.backup;
+    assert.equal(result.backup, backup);
+    const current = check();
+    assert.equal(current.activeCompact, compact);
+    assert.equal(current.compact, compact);
+    assert.equal(current.outcome, 'current');
+    assert.equal(config.compact, labels.compact);
+  }
+  assert.equal(run('restore').outcome, 'restored');
+  assert.deepEqual(read(), original);
+});
+
+test('stale preview cannot overwrite later dictionary edits or affect the installed files', t => {
+  const { run, read, backupDir } = fixture(t);
+  const original = read();
+  let expectedLabelsHash;
+  run('check', { report: e => { if (e.labelsHash) expectedLabelsHash = e.labelsHash; } });
+  assert.match(expectedLabelsHash, /^[a-f0-9]{64}$/);
+  const changed = { ...labels, short: { transmute: '更新' } };
+  assert.throws(() => run('apply', { compact: true, expectedLabelsHash, readLabels: () => changed }),
+    { code: 'CHANGED' });
+  assert.deepEqual(read(), original);
+  assert.equal(fs.existsSync(backupDir), false);
 });
 
 test('each build gets its own backup and cannot restore the previous version', t => {
