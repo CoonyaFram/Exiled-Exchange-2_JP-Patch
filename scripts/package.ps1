@@ -23,7 +23,7 @@ $files = @(
     'lib/archive.cjs', 'lib/bridge.cjs', 'lib/direct.cjs', 'lib/display.cjs', 'lib/localize.cjs',
     'src/Build.cmd', 'src/EE2-JP.ico', 'src/Engine.cs', 'src/Status.cs', 'src/Window.cs', 'src/Window.xaml'
 )
-$name = 'EE2-JP-Windows.zip'
+$name = "EE2-JP-Windows-$Tag.zip"
 $zipPath = Join-Path $dist $name
 $prefix = "EE2-JP-$Tag/"
 [System.IO.Directory]::CreateDirectory($dist) | Out-Null

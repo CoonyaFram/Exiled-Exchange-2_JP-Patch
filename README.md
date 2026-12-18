@@ -2,7 +2,9 @@
 
 [Exiled Exchange 2（EE2）](https://github.com/Kvan7/Exiled-Exchange-2) の価格一覧や交換レート表、通貨フィルターを日本語で使えるようにする非公式の Windows 用ツールです。通貨の正式名称を確認したいときは **通常表示**、一覧で価格を見比べたいときは **短縮表示** を選べます。
 
-**[Windows 版をダウンロード](https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/releases/latest/download/EE2-JP-Windows.zip)**　[更新履歴](https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/releases)　[不具合を報告](https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/issues/new?template=compatibility.md)
+**[Windows 版のダウンロードページ](https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/releases/latest)**　[更新履歴](https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/releases)　[不具合を報告](https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/issues/new?template=compatibility.md)
+
+最新版の「Assets」から、名前が `EE2-JP-Windows` で始まり `.zip` で終わるファイルをダウンロードしてください。v5.3.0 より後の配布版はファイル名にバージョン番号が入ります。
 
 | 元の価格欄 | 通常表示 | 短縮表示 |
 | --- | --- | --- |
@@ -37,7 +39,7 @@
 Windows の標準の場所にインストールした EE2 と .NET Framework 4.8 が必要です。ポータブル版や独自のインストール先には対応していません。
 
 1. タスクトレイから EE2 を終了します。
-2. `EE2-JP-Windows.zip` をすべて展開し、フォルダー内の `EE2-JP.exe` を開きます。
+2. ダウンロードした ZIP をすべて展開し、フォルダー内の `EE2-JP.exe` を開きます。
 3. 「[通常表示](docs/ready.png)」か「[短縮表示](docs/compact.png)」を選び、下に並ぶ表示例を確認します。
 4. 「日本語化を適用」→「適用する」の順に押します。
 5. 完了したら、いつものショートカットから EE2 を起動します。
