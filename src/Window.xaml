@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="EE2 日本語化ツール  v5.3.1" Width="656" SizeToContent="Height" ResizeMode="CanMinimize"
+ Title="EE2 日本語化ツール" Width="656" SizeToContent="Height" ResizeMode="CanMinimize"
  WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True"
  TextOptions.TextFormattingMode="Display" FontFamily="Yu Gothic UI, Meiryo UI, Segoe UI" FontSize="14"
  Foreground="#F1F4FA" Background="#111925" Language="ja-JP">
@@ -118,7 +118,28 @@
        </StackPanel>
       </Grid>
       <Grid Height="2"><Border Background="#2F3D51" Height="1"/><ProgressBar Name="Progress" IsIndeterminate="True" Background="#2F3D51" BorderThickness="0" Foreground="#E8BD73"/></Grid>
-      <UniformGrid Columns="3" Margin="0,15,0,17">
+      <Grid Margin="22,13,22,14">
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="60"/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <StackPanel>
+        <TextBlock Style="{StaticResource Fine}" Text="適用中のパッチ"/>
+        <WrapPanel Margin="0,4,0,0">
+         <TextBlock Name="ActivePatch" Text="—" FontWeight="SemiBold" FontSize="17"/>
+         <TextBlock Name="ActiveDate" Margin="10,0,0,0" Style="{StaticResource Fine}" VerticalAlignment="Center"/>
+        </WrapPanel>
+       </StackPanel>
+       <Path Name="ChangeArrow" Grid.Column="1" Data="M0,6 L19,6 M13,0 L19,6 13,12"
+        Width="22" Height="15" Stroke="#E7C188" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+        StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"/>
+       <StackPanel Grid.Column="2">
+        <TextBlock Name="TargetLabel" Style="{StaticResource Fine}" Text="同梱パッチ"/>
+        <WrapPanel Margin="0,4,0,0">
+         <TextBlock Name="TargetPatch" Text="—" FontWeight="SemiBold" FontSize="17" Foreground="#FFD78F"/>
+         <TextBlock Name="TargetDate" Margin="10,0,0,0" Style="{StaticResource Fine}" VerticalAlignment="Center"/>
+        </WrapPanel>
+       </StackPanel>
+      </Grid>
+      <Border Background="#2F3D51" Height="1" Margin="21,0"/>
+      <UniformGrid Columns="3" Margin="0,12,0,14">
        <StackPanel Margin="22,0,10,0">
         <TextBlock Style="{StaticResource Fine}">EE2 バージョン</TextBlock>
         <TextBlock Name="Version" Style="{StaticResource Value}" Text="—"/>

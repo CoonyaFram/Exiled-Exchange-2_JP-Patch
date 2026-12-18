@@ -8,10 +8,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { openArchive, sha256 } = require('../lib/archive.cjs');
-const { appName, update } = require('../lib/direct.cjs');
+const { appName, update, inspect } = require('../lib/direct.cjs');
 const { classify } = require('../lib/bridge.cjs');
 const { localize } = require('../lib/localize.cjs');
 const labels = require('../labels.json');
+const release = require('../lib/release.json');
 
 function example(version = '0.0.1', html = '<body><main id="app"></main></body>', { bulk = true, controls = true } = {}) {
   const header = { files: {} };
@@ -92,6 +93,56 @@ test('check is read-only, apply changes just index.html, restore is byte exact',
   assert.equal(run('restore', { readLabels: () => assert.fail('restore needs no dictionary') }).outcome, 'restored');
   assert.deepEqual(read(), original);
   assert.equal(fs.readFileSync(exe, 'utf8'), 'placeholder');
+});
+
+test('check reports EE2, the verified applied release and the bundled release separately', t => {
+  const { run, read } = fixture(t);
+  const check = (options = {}) => {
+    const fields = {};
+    const result = run('check', { ...options, report: r => Object.assign(fields, r) });
+    return { ...fields, ...result };
+  };
+  assert.match(release.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(new Date(release.published).toISOString().slice(0, 10), release.published);
+  const initial = check();
+  assert.equal(initial.version, '0.0.1');
+  assert.equal(initial.activeRelease, null);
+  assert.deepEqual(initial.targetRelease, release);
+  for (const compact of [true, false]) {
+    run('apply', { compact });
+    const installed = read();
+    const current = check();
+    assert.equal(current.outcome, 'current');
+    assert.deepEqual(current.activeRelease, release);
+    assert.deepEqual(current.targetRelease, release);
+    assert.equal(current.activeCompact, compact);
+    const settings = check({ readLabels: () => ({ ...labels, short: { ...labels.short, aug: '別名' } }) });
+    assert.equal(settings.outcome, 'outdated');
+    assert.deepEqual(settings.activeRelease, settings.targetRelease);
+    assert.deepEqual(read(), installed);
+  }
+  run('restore');
+  assert.equal(check().activeRelease, null);
+});
+
+test('unrecognized legacy code has no guessed release and a marker needs a real calendar date', () => {
+  const script = '<script data-ee2-jp>(function japanesePrices(){throw Error()})(...[{},true]);</script>';
+  const parse = header => inspect(example('1.0.3', '<body>'+header+script+'</body>'));
+  assert.equal(parse('').activeRelease, null);
+  assert.equal(parse('').activeCompact, true);
+  assert.equal(parse('<!-- EE2-JP v1.2.3 2025-02-29 -->\n').activeRelease, null);
+  assert.deepEqual(parse('<!-- EE2-JP v1.2.3 2024-02-29 -->\n').activeRelease,
+    { version: '1.2.3', published: '2024-02-29' });
+});
+
+test('check never reports an applied version from an unverified backup', t => {
+  const { run } = fixture(t);
+  const applied = run('apply');
+  fs.writeFileSync(applied.backup, 'damaged');
+  const fields = {};
+  assert.throws(() => run('check', { report: value => Object.assign(fields, value) }), /SHA-256/);
+  assert.equal(fields.activeRelease, undefined);
+  assert.deepEqual(fields.targetRelease, release);
 });
 
 test('the packaged default is compact, while a custom default and an applied mode take precedence', t => {

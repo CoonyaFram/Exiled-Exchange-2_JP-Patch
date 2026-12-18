@@ -8,10 +8,30 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace Ee2JP {
+    internal sealed class PatchRelease {
+        public string version { get; set; }
+        public string published { get; set; }
+        public string DateText { get { return published.Replace('-', '/')+" 公開"; } }
+        public override string ToString() { return "v"+version+"（"+DateText+"）"; }
+
+        public static readonly PatchRelease Included = Load();
+        static PatchRelease Load() {
+            var assembly=typeof(PatchRelease).Assembly;
+            using(var reader=new StreamReader(assembly.GetManifestResourceStream("release.json"))) {
+                return new JavaScriptSerializer().Deserialize<PatchRelease>(reader.ReadToEnd());
+            }
+        }
+        public static bool Matches(PatchRelease other) {
+            return other!=null && other.version==Included.version && other.published==Included.published;
+        }
+    }
+
     internal sealed class Report {
         public string kind { get; set; }
         public string phase { get; set; }
         public string version { get; set; }
+        public PatchRelease activeRelease { get; set; }
+        public PatchRelease targetRelease { get; set; }
         public string root { get; set; }
         public string patch { get; set; }
         public string backup { get; set; }
@@ -30,6 +50,25 @@ namespace Ee2JP {
                 Regex.IsMatch(labelsHash ?? "", "^[0-9a-f]{64}$");
         }}
         public bool ModeChanged { get { return activeCompact.HasValue && activeCompact.Value!=compact; }}
+        public bool SameVersion { get { return activeRelease!=null && activeRelease.version==PatchRelease.Included.version; }}
+        public bool Downgrade { get {
+            Version active;
+            return activeRelease!=null && Version.TryParse(activeRelease.version,out active) &&
+                active > new Version(PatchRelease.Included.version);
+        }}
+        public string AppliedPatch { get {
+            if (activeRelease!=null) return "v"+activeRelease.version;
+            if (patch=="off") return "未適用";
+            if (patch=="on" && backup=="verified") return "旧版（版不明）";
+            return "未確認";
+        }}
+        public string AppliedInfo { get { return activeRelease==null ? AppliedPatch : activeRelease.ToString(); }}
+        public string TargetLabel { get {
+            if (!HasPreview) return "同梱パッチ";
+            if (Downgrade) return "適用先（旧版）";
+            if (kind=="outdated" && !SameVersion) return "更新先のパッチ";
+            return patch=="off" ? "適用するパッチ" : "同梱パッチ";
+        }}
         public string DisplayMode { get { return compact ? "短縮表示" : "通常表示"; }}
         public string unit { get; set; }
         public bool? running { get; set; }
@@ -106,9 +145,12 @@ namespace Ee2JP {
                 r.running = Running();
                 if (!File.Exists(Path.Combine(r.root,"resources","app.asar")))
                     return Error(r,"damaged","EE2 の resources\\app.asar が見つかりません。");
-                foreach (var f in new[] {"bridge.cjs","direct.cjs","archive.cjs","localize.cjs","display.cjs"})
+                foreach (var f in new[] {"bridge.cjs","direct.cjs","archive.cjs","localize.cjs","display.cjs","release.json"})
                     if (!File.Exists(Path.Combine(tool,"lib",f)))
                         return Error(r,"tool","同梱ファイルがありません。 " + f);
+                var manifest=File.ReadAllText(Path.Combine(tool,"lib","release.json"));
+                if (!PatchRelease.Matches(new JavaScriptSerializer().Deserialize<PatchRelease>(manifest)))
+                    return Error(r,"tool","実行ファイルと同梱パッチのバージョンが異なります。");
                 if (mode != "check") {
                     if (previous == null || !String.Equals(previous.root,r.root,StringComparison.OrdinalIgnoreCase) ||
                         !((mode=="apply" && previous.CanApply) || (mode=="restore" && previous.CanRestore)))
@@ -141,6 +183,8 @@ namespace Ee2JP {
                     var result = new JavaScriptSerializer().Deserialize<Report>(stdout);
                     if (result == null || String.IsNullOrEmpty(result.kind))
                         return Error(r,"runtime","処理結果を読み取れませんでした。");
+                    if (result.HasPreview && !PatchRelease.Matches(result.targetRelease))
+                        return Error(r,"tool","実行ファイルと表示処理のバージョンが異なります。");
                     result.root = r.root;
                     if (String.IsNullOrEmpty(result.version)) result.version = r.version;
                     result.running = Running();

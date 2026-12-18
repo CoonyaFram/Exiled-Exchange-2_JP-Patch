@@ -35,11 +35,17 @@ namespace Ee2JP {
                 if (r.running == true)
                     return new Status(Phase(r) + "　·　EE2 が起動中です",
                         "変更するには、タスクトレイから EE2 を終了して「再確認」を押してください。",Amber,Alert);
+                if (r.Downgrade)
+                    return new Status("適用中のパッチの方が新しいです",
+                        "このツールで再適用すると、古いバージョンに戻ります。",Amber,Alert);
+                if (r.kind=="outdated" && !r.SameVersion)
+                    return new Status("日本語化の更新があります",
+                        "「変更を再適用」で、"+r.DisplayMode+"のパッチに更新できます。",Amber,Reload);
                 if (r.ModeChanged)
                     return new Status("表示の変更はまだ反映されていません",
                         "現在は"+(r.activeCompact.Value ? "短縮表示" : "通常表示")+"です。「変更を再適用」で"+r.DisplayMode+"に切り替わります。",Amber,Reload);
                 if (r.kind=="outdated")
-                    return new Status("日本語化の更新があります","「変更を再適用」で、選択した表示形式のまま新しいパッチと辞書を反映できます。",Amber,Reload);
+                    return new Status("同じバージョンで変更があります","「変更を再適用」で、同梱パッチと辞書の変更を反映できます。",Amber,Reload);
                 if (r.kind=="current")
                     return new Status(r.lastOperation=="applied" ? "日本語化を適用しました" : "日本語化は適用済みです",
                         r.DisplayMode+"を適用中です。いつものショートカットから EE2 を起動できます。",Mint,Tick);
@@ -77,8 +83,8 @@ namespace Ee2JP {
                     return Problem(r,"ファイルの検証に失敗しました","EE2 のデータを検証できませんでした。",
                         "バックアップを保管し、「詳細を表示」でエラーを確認してください。EE2 の修復が必要な場合があります。");
                 case "tool":
-                    return Problem(r,"ツールのファイルが不足しています","必要なファイルを読み込めません。",
-                        "ZIP をフォルダーごと展開し、lib を移動せずに EE2-JP.exe を開いてください。");
+                    return Problem(r,"ツールのファイルを確認してください","同じ版のファイルがそろっていません。",
+                        "ZIP を新しいフォルダーにすべて展開し、その中の EE2-JP.exe を開いてください。");
                 default:
                     return Problem(r,"処理を完了できませんでした","「詳細を表示」でエラーを確認できます。",
                         "EE2 の終了後も解決しない場合は、日本語化ツールのアップデートが必要な可能性があります。診断情報を添えて更新を依頼してください。");

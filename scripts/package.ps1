@@ -16,11 +16,14 @@ if (-not (Test-Path -LiteralPath $notes -PathType Leaf)) { throw "Missing releas
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 $version = [System.Reflection.AssemblyName]::GetAssemblyName($exe).Version.ToString(3)
 if ($Tag -cne "v$version") { throw "Tag $Tag does not match assembly version $version" }
+$release = Get-Content -LiteralPath (Join-Path $root 'lib/release.json') -Raw | ConvertFrom-Json
+if ($release.version -cne $version) { throw 'Patch and assembly versions do not match' }
+[void][datetime]::ParseExact($release.published, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
 
 # Only package these files. Never include EE2, a user's backup or a test fixture.
 $files = @(
     'EE2-JP.exe', 'LICENSE', 'labels.json', '使い方.txt',
-    'lib/archive.cjs', 'lib/bridge.cjs', 'lib/direct.cjs', 'lib/display.cjs', 'lib/localize.cjs',
+    'lib/archive.cjs', 'lib/bridge.cjs', 'lib/direct.cjs', 'lib/display.cjs', 'lib/localize.cjs', 'lib/release.json',
     'src/Build.cmd', 'src/EE2-JP.ico', 'src/Engine.cs', 'src/Status.cs', 'src/Window.cs', 'src/Window.xaml'
 )
 $name = "EE2-JP-Windows-$Tag.zip"

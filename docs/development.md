@@ -22,17 +22,19 @@ node --test ./tests/patch.test.cjs
 
 ## 配布版の作成
 
-1. `src/Window.cs` のアセンブリバージョンと画面・説明書の表記を更新します。
+1. `lib/release.json` の `version` と `published`（日本時間の公開日、YYYY-MM-DD）、`src/Window.cs` のアセンブリバージョン、説明書の表記を更新します。公開日は ZIP と実行ファイル、パッチに共通の値です。
 2. `docs/releases/vX.Y.Z.md` にリリースノートを用意します。ZIP への直接リンクは `https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/releases/download/vX.Y.Z/EE2-JP-Windows-vX.Y.Z.zip` の両方の `vX.Y.Z` をリリースタグに置き換えます。
 3. テストを実行し、PowerShell 7 で下記のように対象バージョンの ZIP を検証します。
 
 ```powershell
-$tag = 'v5.3.1'  # ビルドするバージョンに合わせて変更
+$tag = 'v5.4.0'  # ビルドするバージョンに合わせて変更
 ./scripts/package.ps1 -Tag $tag
 Get-FileHash -Algorithm SHA256 -LiteralPath "./dist/EE2-JP-Windows-$tag.zip"
 ```
 
 配布ファイル名はタグから自動で決まります。`dist` に `EE2-JP-Windows-vX.Y.Z.zip` と `EE2-JP-Windows-vX.Y.Z.zip.sha256` が作成されます。公開済みの v5.3.0 以前のファイル名は従来どおりです。
+
+v5.4.0 から、適用した版と公開日を `index.html` の表示処理直前にコメントで記録します。適用記録とバックアップを照合してから画面に渡します。v5.2.0～v5.3.1 は表示関数の改行を LF に統一し、辞書と表示形式を除いた関数本体の SHA-256 で判定します。ファイルの更新日時は版の判定に使いません。
 
 公開するコミットに `vX.Y.Z` 形式のタグを付けて GitHub にプッシュすると、[Windows release](../.github/workflows/release.yml) がテストとビルドを実行します。タグとアセンブリのバージョンが一致し、ZIP の全ファイルを照合できた場合に ZIP と SHA-256 を GitHub Releases に公開します。通常のブランチへのプッシュでは公開されません。
 

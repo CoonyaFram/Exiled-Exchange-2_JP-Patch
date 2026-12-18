@@ -13,7 +13,7 @@ using System.Windows.Shapes;
 [assembly: AssemblyTitle("EE2 日本語化ツール")]
 [assembly: AssemblyProduct("EE2-JP")]
 [assembly: AssemblyDescription("Exiled Exchange 2 の価格チェックに日本語の通貨名を表示する非公式ツール")]
-[assembly: AssemblyVersion("5.3.1.0")]
+[assembly: AssemblyVersion("5.4.0.0")]
 
 namespace Ee2JP {
     internal sealed class Ui {
@@ -33,6 +33,9 @@ namespace Ee2JP {
             worker = run;
             using (var source = Assembly.GetExecutingAssembly().GetManifestResourceStream("Window.xaml"))
                 View = (Window)XamlReader.Load(source);
+            View.Title += "  "+PatchRelease.Included;
+            Text("TargetPatch").Text="v"+PatchRelease.Included.version;
+            Text("TargetDate").Text=PatchRelease.Included.DateText;
             View.MaxHeight = SystemParameters.WorkArea.Height;
             View.MaxWidth = SystemParameters.WorkArea.Width;
             Btn("Refresh").Click += (s,e) => Begin("check");
@@ -103,6 +106,18 @@ namespace Ee2JP {
             Show(state);
         }
 
+        void ShowVersions(Report r) {
+            Text("ActivePatch").Text=r.AppliedPatch;
+            Text("ActiveDate").Text=r.activeRelease!=null ? r.activeRelease.DateText : "";
+            bool same=r.SameVersion && r.HasPreview;
+            Text("TargetLabel").Text=same ? (r.ModeChanged ? "変更後の表示" : "適用中の表示") : r.TargetLabel;
+            Text("TargetPatch").Text=same ? r.DisplayMode : "v"+PatchRelease.Included.version;
+            Text("TargetPatch").Foreground=BrushOf(same ? "#F1F4FA" : "#FFD78F");
+            Text("TargetDate").Text=same ? "" : PatchRelease.Included.DateText;
+            Get<System.Windows.Shapes.Path>("ChangeArrow").Visibility=
+                !same && r.HasPreview ? Visibility.Visible : Visibility.Hidden;
+        }
+
         internal void Show(Report r) {
             state=r;
             Get<Border>("ModePicker").IsEnabled=r.HasPreview;
@@ -111,6 +126,7 @@ namespace Ee2JP {
             var s=Status.Describe(r);
             SetHeading(s);
             Get<ProgressBar>("Progress").Visibility=Visibility.Hidden;
+            ShowVersions(r);
             Text("Version").Text=String.IsNullOrEmpty(r.version)?"未確認":"v"+r.version;
             Text("Version").ToolTip=Text("Version").Text;
             Text("ProcessState").Text=Status.Running(r);
@@ -123,7 +139,7 @@ namespace Ee2JP {
             SetRows(r);
             Btn("CopyError").Content="診断情報をコピー";
             Btn("CopyError").IsEnabled=Btn("Details").IsEnabled=Btn("Refresh").IsEnabled=true;
-            Btn("Apply").Content=r.kind=="outdated" || r.ModeChanged ? "変更を再適用" :
+            Btn("Apply").Content=r.Downgrade ? "旧版を適用" : r.kind=="outdated" || r.ModeChanged ? "変更を再適用" :
                 r.kind=="current" ? "適用済み" : "日本語化を適用";
             Btn("Apply").IsEnabled=r.CanApply;
             Btn("Restore").IsEnabled=r.CanRestore;
@@ -168,9 +184,11 @@ namespace Ee2JP {
         internal string Diagnostics() {
             var r=state;
             var text=new StringBuilder();
-            text.AppendLine("EE2-JP v5.3.1　"+Status.Describe(r).Title);
+            text.AppendLine("EE2-JP "+PatchRelease.Included+"　"+Status.Describe(r).Title);
             text.AppendLine("EE2　"+(r.version??"不明")+"　"+Status.Running(r));
             text.AppendLine("適用状態　"+Status.Phase(r));
+            text.AppendLine("適用中のパッチ　"+r.AppliedInfo);
+            text.AppendLine(r.TargetLabel+"　"+PatchRelease.Included);
             if (r.activeCompact.HasValue) text.AppendLine("適用中の表示　"+(r.activeCompact.Value?"短縮表示":"通常表示"));
             if (r.HasPreview) text.AppendLine("選択中の表示　"+r.DisplayMode);
             text.AppendLine("バックアップ　"+Status.Backup(r));
@@ -193,9 +211,12 @@ namespace Ee2JP {
             bool details=mode=="details", apply=mode=="apply";
             returnFocus=Btn(details?"Details":apply?"Apply":"Restore");
             Get<StackPanel>("Base").IsEnabled=false;
-            Text("Prompt").Text=details?"詳細情報":apply?state.DisplayMode+"で適用しますか？":"適用前の状態に戻しますか？";
+            Text("Prompt").Text=details?"詳細情報":!apply?"適用前の状態に戻しますか？":
+                state.Downgrade?"古いバージョンに戻しますか？":state.DisplayMode+"で適用しますか？";
             Text("PromptBody").Visibility=details?Visibility.Collapsed:Visibility.Visible;
-            Text("PromptBody").Text="Exiled Exchange 2  v"+state.version+"\n\n"+(apply?
+            Text("PromptBody").Text="Exiled Exchange 2  v"+state.version+"\n"+
+                "適用中のパッチ　"+state.AppliedInfo+"\n"+
+                (apply ? "適用後のパッチ　"+PatchRelease.Included : "復元後のパッチ　未適用")+"\n\n"+(apply?
                 "価格欄の表示例　1 "+(state.compact ? state.shortPreview[0] : state.preview[0])+" (0.3 "+state.unit+")\n"+
                 (state.patch=="on" ? "最初のバックアップを残したまま、表示を更新します。" :
                  "元のファイルをバックアップしてから、通貨名を日本語にします。"):
@@ -204,7 +225,7 @@ namespace Ee2JP {
             Get<TextBox>("ReportBox").Visibility=details?Visibility.Visible:Visibility.Collapsed;
             Get<TextBox>("ReportBox").Text=details?Diagnostics():"";
             Btn("Cancel").Content=details?"閉じる":"キャンセル";
-            Btn("Proceed").Content=details?"診断情報をコピー":apply?"適用する":"元に戻す";
+            Btn("Proceed").Content=details?"診断情報をコピー":!apply?"元に戻す":state.Downgrade?"旧版を適用":"適用する";
             Get<Grid>("Dialog").Visibility=Visibility.Visible;
             Btn("Cancel").Focus();
         }
