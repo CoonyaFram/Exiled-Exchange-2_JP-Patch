@@ -6,13 +6,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const { openArchive, sha256 } = require('../lib/archive.cjs');
 const { appName, update } = require('../lib/direct.cjs');
 const { classify } = require('../lib/bridge.cjs');
 const { localize } = require('../lib/localize.cjs');
 const labels = require('../labels.json');
 
-function example(version = '0.0.1', html = '<body><main id="app"></main></body>', bulk = true) {
+function example(version = '0.0.1', html = '<body><main id="app"></main></body>', { bulk = true, controls = true } = {}) {
   const header = { files: {} };
   const parts = [];
   let offset = 0;
@@ -33,6 +34,7 @@ function example(version = '0.0.1', html = '<body><main id="app"></main></body>'
   add('package.json', JSON.stringify({ name: 'exiled-exchange-2', version, main: 'main.js' }));
   add('index.html', html);
   add('assets/test.js', '// table-stripped account-status .priceCurrency .normalizedPriceCurrency');
+  if (controls) add('assets/controls.js', '// xchgRateCurrency currency_only_exalted filter_exalt_divine currencyText');
   if (bulk) add('assets/bulk.js', '// trade-table-heading xchgExalted trade_result.you_have trade_result.stack');
   add('data/ja/items.ndjson', ['transmute', 'aug', 'regal', 'exalted', 'chaos', 'divine']
     .map(tradeTag => JSON.stringify({ name: 'テスト ' + tradeTag, tradeTag })).join('\n'));
@@ -214,15 +216,72 @@ test('bulk labels stay abbreviated without changing full names or the selected s
   }
 });
 
-test('unknown bulk view reports the need to update before any file is changed', t => {
-  const initial = example('0.0.5', undefined, false);
-  const { run, read, backupDir } = fixture(t, initial);
-  let phase;
-  assert.throws(() => run('apply', { report: e => { phase = e.phase ?? phase; } }),
-    error => classify(error, phase) === 'update' && /未対応/.test(error.message));
-  assert.deepEqual(read(), initial);
-  assert.equal(fs.existsSync(backupDir), false);
+// Exercise the script generated from our synthetic example, never an installed archive.
+function displayExample(options, elements) {
+  const { bytes } = localize(example(), options);
+  const html = openArchive(bytes).read('index.html').toString();
+  const script = /<script data-ee2-jp>([\s\S]*?)<\/script>/.exec(html)[1];
+  let update;
+  vm.runInNewContext(script, {
+    document: { body: {}, querySelectorAll: () => elements },
+    MutationObserver: class {
+      constructor(fn) { update = fn; }
+      observe() {}
+    }
+  });
+  return el => update([{ target: el.firstChild, addedNodes: [] }]);
+}
+
+test('rate rows always use short units, even after a live update or with an older dictionary', () => {
+  for (const compact of [false, true]) {
+    const node = { nodeType: 3, data: '0.1 div ⇒ 27 ex' };
+    const rate = {
+      childNodes: [node], firstChild: node, isConnected: true,
+      matches: selector => selector.includes('.tippy-content'), closest: () => rate
+    };
+    node.parentElement = rate;
+    const refresh = displayExample({ ...labels, compact, short: {} }, [rate]);
+    assert.equal(node.data, '0.1 神 ⇒ 27 高貴');
+    node.data = '0.9 div ⇒ 2,300 c';
+    refresh(rate);
+    assert.equal(node.data, '0.9 神 ⇒ 2,300 カオス');
+    node.data = '0.9 div ⇒ 23 unknown';
+    refresh(rate);
+    assert.equal(node.data, '0.9 div ⇒ 23 unknown');
+  }
 });
+
+test('reference prices keep their spacing and short names, excluding graph and icon prices', () => {
+  function price(text, graph = false) {
+    const node = { nodeType: 3, data: text };
+    const span = { matches: tag => tag === 'span', textContent: '19' };
+    return {
+      matches: selector => selector.includes('whitespace-nowrap'),
+      parentElement: { matches: () => graph },
+      lastElementChild: { ...span, previousElementSibling: span, firstChild: node, childNodes: [node] },
+      toggleAttribute() {}
+    };
+  }
+  for (const compact of [false, true]) {
+    const boxes = [price('\u00a0exalted'), price('\u00a0chaos'), price('\u00a0div'),
+      price('\u00a0div', true), price(' ×'), price('\u00a0other')];
+    displayExample({ ...labels, compact, short: { ...labels.short, exalted: '任意' } }, boxes);
+    assert.deepEqual(boxes.map(box => box.lastElementChild.firstChild.data),
+      ['\u00a0任意', '\u00a0カオス', '\u00a0神', '\u00a0div', ' ×', '\u00a0other']);
+  }
+});
+
+for (const view of ['bulk', 'controls']) {
+  test('unsupported ' + view + ' view reports the need to update before writing', t => {
+    const initial = example('0.0.5', undefined, { [view]: false });
+    const { run, read, backupDir } = fixture(t, initial);
+    let phase;
+    assert.throws(() => run('apply', { report: e => { phase = e.phase ?? phase; } }),
+      error => classify(error, phase) === 'update' && /未対応/.test(error.message));
+    assert.deepEqual(read(), initial);
+    assert.equal(fs.existsSync(backupDir), false);
+  });
+}
 
 test('custom currency labels are escaped and bad settings are reported separately', () => {
   const input = '</script><b>test</b>';

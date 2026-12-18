@@ -18,7 +18,7 @@
 node --test ./tests/patch.test.cjs
 ```
 
-テストは `dist` 内に作成した架空のパッケージだけを使用します。通常表示と短縮表示のプレビュー、適用した形式の読み取り、再適用、復元、バージョン変更、未対応のレイアウト、処理中のファイル変更、バックアップ破損、辞書の入力を検証します。
+テストは架空のパッケージを使用します。通常表示と短縮表示のプレビュー、交換レート表と参考価格の短縮名、再適用、復元、バージョン変更、未対応の画面構成、処理中のファイル変更、バックアップ破損、辞書の入力を検証します。ファイルを使うテストは `dist` 内の一時フォルダーで実行します。
 
 ## 配布版の作成
 
@@ -27,7 +27,7 @@ node --test ./tests/patch.test.cjs
 3. テストを実行し、PowerShell 7 で下記のように対象バージョンの ZIP を検証します。
 
 ```powershell
-./scripts/package.ps1 -Tag v5.2.1
+./scripts/package.ps1 -Tag v5.3.0
 Get-FileHash -Algorithm SHA256 -LiteralPath ./dist/EE2-JP-Windows.zip
 ```
 
