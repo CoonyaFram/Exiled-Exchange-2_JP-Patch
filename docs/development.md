@@ -1,0 +1,36 @@
+# ビルドとテスト
+
+## Windows 版をビルドする
+
+リポジトリのルートで次のコマンドを実行します。Windows の .NET Framework 4.8 に付属する C# コンパイラと WPF を使用します。
+
+```powershell
+.\src\Build.cmd
+```
+
+ルートに `EE2-JP.exe` ができます。利用するときは同じ場所に `lib` と `labels.json` を置きます。
+
+## 回帰テスト
+
+開発用に Node.js 22 または 24 を使用します。追加パッケージは不要です。
+
+```powershell
+node --test ./tests/patch.test.cjs
+```
+
+テストは `dist` 内に作成した架空のパッケージだけを使用します。実際の EE2 は不要です。適用前の状態確認、再適用、復元、バージョン変更、未対応のレイアウト、処理中のファイル変更、バックアップ破損、辞書の入力を検証します。
+
+## 配布版の作成
+
+1. `src/Window.cs` のアセンブリバージョンと画面・説明書の表記を更新します。
+2. `docs/releases/vX.Y.Z.md` にリリースノートを用意します。
+3. テストを実行し、PowerShell 7 で下記のように対象バージョンの ZIP を検証します。
+
+```powershell
+./scripts/package.ps1 -Tag v5.0.0
+Get-FileHash -Algorithm SHA256 -LiteralPath ./dist/EE2-JP-Windows.zip
+```
+
+公開するコミットに `vX.Y.Z` 形式のタグを付けて GitHub にプッシュすると、[Windows release](../.github/workflows/release.yml) がテストとビルドを実行します。タグとアセンブリのバージョンが一致し、ZIP の全ファイルを照合できた場合に ZIP と SHA-256 を GitHub Releases に公開します。通常のブランチへのプッシュでは公開されません。
+
+配布物は GitHub Actions 上でビルドされます。ビルド日時などが異なるローカル版とハッシュが一致するとは限りません。ダウンロードした ZIP は同じリリースの `.sha256` と照合してください。

@@ -1,0 +1,146 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="EE2 日本語化ツール  v5.0" Width="656" SizeToContent="Height" ResizeMode="CanMinimize"
+ WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True"
+ TextOptions.TextFormattingMode="Display" FontFamily="Yu Gothic UI, Meiryo UI, Segoe UI" FontSize="14"
+ Foreground="#F1F4FA" Background="#111925" Language="ja-JP">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="#E4EAF4"/><Setter Property="Background" Value="#233143"/>
+   <Setter Property="BorderBrush" Value="#3E4F66"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Height" Value="40"/><Setter Property="Padding" Value="16,0"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border Name="box" CornerRadius="7" BorderThickness="{TemplateBinding BorderThickness}"
+       BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}">
+       <Grid><Border Name="over" CornerRadius="6"/><ContentPresenter Margin="{TemplateBinding Padding}"
+        HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/></Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#FAF8E4"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="over" Property="Background" Value="#22FFFFFF"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="over" Property="Background" Value="#28000000"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="box" Property="Opacity" Value="0.45"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="Gold" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="#F1C77F"/><Setter Property="BorderBrush" Value="#F1C77F"/>
+   <Setter Property="Foreground" Value="#261E13"/><Setter Property="MinWidth" Value="152"/>
+  </Style>
+  <Style x:Key="Fine" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="#A6B5C9"/><Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style x:Key="Value" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="15"/><Setter Property="Margin" Value="0,4,0,0"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  </Style>
+  <Style x:Key="Panel" TargetType="Border">
+   <Setter Property="Background" Value="#1B2737"/><Setter Property="CornerRadius" Value="11"/>
+   <Setter Property="BorderBrush" Value="#2F3D51"/><Setter Property="BorderThickness" Value="1"/>
+  </Style>
+ </Window.Resources>
+ <Grid Name="Surface" Background="#111925">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <StackPanel Name="Base">
+    <Grid Margin="26,22,26,20">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <Viewbox Width="46" Height="48" Margin="0,0,14,0">
+      <Canvas Width="48" Height="50">
+       <Path Data="M24,1 L46,13 46,37 24,49 2,37 2,13Z" Stroke="#B9945B" StrokeThickness="1.6" Fill="#2E2B27"/>
+       <Path Data="M12,19 L36,19 29,12 M36,31 L12,31 19,38" Stroke="#FFD991" StrokeThickness="3.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      </Canvas>
+     </Viewbox>
+     <StackPanel Grid.Column="1" VerticalAlignment="Center">
+      <TextBlock FontSize="12" FontWeight="Bold" FontFamily="Segoe UI" Foreground="#E7C188">EXILED EXCHANGE 2</TextBlock>
+      <TextBlock FontSize="23" FontWeight="Bold" Margin="0,1,0,0">価格チェックの日本語化</TextBlock>
+     </StackPanel>
+     <Button Name="Refresh" Grid.Column="2" Height="35" Padding="14,0" AutomationProperties.Name="状態を再確認">
+      <StackPanel Orientation="Horizontal">
+       <Path Data="M 14,6 A 6,6 0 1 0 13,12 M 14,1 L 14,6 9,6" Stroke="#E3EBFA" StrokeThickness="1.55" StrokeLineJoin="Round" Width="17" Height="17" VerticalAlignment="Center" Margin="0,0,7,0"/>
+       <TextBlock Text="再確認"/>
+      </StackPanel>
+     </Button>
+    </Grid>
+    <Border Style="{StaticResource Panel}" Margin="26,0,26,0">
+     <StackPanel>
+      <Grid Margin="20,18,20,17" MinHeight="66">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <Border Name="Badge" Width="40" Height="40" CornerRadius="20" Background="#29374A" VerticalAlignment="Top" Margin="0,2,14,0">
+        <Path Name="Symbol" Width="21" Height="21" Stroke="#DCE7F5" StrokeThickness="2.1" StrokeLineJoin="Round"
+         StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M3,10 L18,10"/>
+       </Border>
+       <StackPanel Grid.Column="1">
+        <TextBlock Name="TitleText" Text="状態を確認しています" FontWeight="Bold" FontSize="20" TextWrapping="Wrap"/>
+        <TextBlock Name="Hint" Text="インストール先とパッチの状態を調べています。" Margin="0,5,0,0" LineHeight="21" TextWrapping="Wrap" Foreground="#C3D0E0"/>
+       </StackPanel>
+      </Grid>
+      <Grid Height="2"><Border Background="#2F3D51" Height="1"/><ProgressBar Name="Progress" IsIndeterminate="True" Background="#2F3D51" BorderThickness="0" Foreground="#E8BD73"/></Grid>
+      <UniformGrid Columns="3" Margin="0,15,0,17">
+       <StackPanel Margin="22,0,10,0">
+        <TextBlock Style="{StaticResource Fine}">EE2 バージョン</TextBlock>
+        <TextBlock Name="Version" Style="{StaticResource Value}" Text="—"/>
+       </StackPanel>
+       <Border BorderBrush="#334358" BorderThickness="1,0,1,0" Padding="21,0,8,0">
+        <StackPanel>
+         <TextBlock Style="{StaticResource Fine}">EE2 起動状態</TextBlock>
+         <TextBlock Name="ProcessState" Style="{StaticResource Value}" Text="—"/>
+        </StackPanel>
+       </Border>
+       <StackPanel Margin="22,0,8,0">
+        <TextBlock Style="{StaticResource Fine}">バックアップ</TextBlock>
+        <TextBlock Name="Backup" Style="{StaticResource Value}" Text="—"/>
+       </StackPanel>
+      </UniformGrid>
+     </StackPanel>
+    </Border>
+    <Grid Margin="26,21,26,23">
+     <StackPanel Name="Example">
+      <TextBlock FontSize="15" FontWeight="SemiBold" Margin="2,0,0,10">価格欄の表示例</TextBlock>
+      <Border Style="{StaticResource Panel}" Background="#172232">
+       <StackPanel Name="Rows"/>
+      </Border>
+     </StackPanel>
+     <StackPanel Name="Help" Visibility="Collapsed">
+      <TextBlock FontSize="15" FontWeight="SemiBold" Margin="2,0,0,10" Text="次の操作"/>
+      <Border Style="{StaticResource Panel}" Background="#172232" Padding="18,15" MinHeight="116">
+       <StackPanel VerticalAlignment="Center">
+        <TextBlock Name="Advice" TextWrapping="Wrap" LineHeight="22" Foreground="#D7E0EC"/>
+        <Button Name="CopyError" Content="診断情報をコピー" HorizontalAlignment="Left" Margin="0,11,0,0" Height="32"/>
+       </StackPanel>
+      </Border>
+     </StackPanel>
+    </Grid>
+    <Border Background="#141E2B" BorderBrush="#2B3849" BorderThickness="0,1,0,0" Padding="26,16,26,18">
+     <Grid>
+      <Button Name="Details" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Padding="5,0" Foreground="#C3D1E4" Content="詳細を表示"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+       <Button Name="Restore" MinWidth="116" Content="元に戻す" IsEnabled="False" Margin="0,0,10,0"/>
+       <Button Name="Apply" Style="{StaticResource Gold}" Content="日本語化を適用" IsEnabled="False"/>
+      </StackPanel>
+     </Grid>
+    </Border>
+   </StackPanel>
+  </ScrollViewer>
+  <Grid Name="Dialog" Background="#BE080D17" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+   <Border Width="500" MaxWidth="{Binding ActualWidth, ElementName=Dialog}" VerticalAlignment="Center" HorizontalAlignment="Center"
+    Style="{StaticResource Panel}" BorderBrush="#45566E" Padding="23,21,23,22">
+    <StackPanel>
+     <TextBlock Name="Prompt" FontSize="19" FontWeight="Bold" TextWrapping="Wrap"/>
+     <TextBlock Name="PromptBody" Foreground="#D1DDEC" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="22"/>
+     <TextBox Name="ReportBox" Visibility="Collapsed" TextWrapping="Wrap" IsReadOnly="True"
+       FontFamily="Consolas, Yu Gothic UI" FontSize="13" Foreground="#E9EFF7" Background="#121C29"
+       BorderBrush="#394B61" Padding="10,8" Height="198" VerticalScrollBarVisibility="Auto"/>
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,21,0,0">
+      <Button Name="Cancel" Margin="0,0,10,0" Content="キャンセル" MinWidth="104"/>
+      <Button Name="Proceed" Style="{StaticResource Gold}" Content="適用する"/>
+     </StackPanel>
+    </StackPanel>
+   </Border>
+  </Grid>
+ </Grid>
+</Window>

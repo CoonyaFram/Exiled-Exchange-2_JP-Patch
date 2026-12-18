@@ -1,0 +1,151 @@
+'use strict';
+
+// These tests only operate on an in-memory example packaged in a fresh test folder.
+// The placeholder .exe contains plain text and is never run.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { openArchive, sha256 } = require('../lib/archive.cjs');
+const { appName, update } = require('../lib/direct.cjs');
+const { classify } = require('../lib/bridge.cjs');
+const { localize } = require('../lib/localize.cjs');
+const labels = require('../labels.json');
+
+function example(version = '0.0.1', html = '<body><main id="app"></main></body>') {
+  const header = { files: {} };
+  const parts = [];
+  let offset = 0;
+  function add(name, value) {
+    const data = Buffer.from(value);
+    const keys = name.split('/');
+    const leaf = keys.pop();
+    let dir = header;
+    for (const key of keys) dir = dir.files[key] ??= { files: {} };
+    const hash = sha256(data);
+    dir.files[leaf] = {
+      offset: String(offset), size: data.length,
+      integrity: { algorithm: 'SHA256', hash, blockSize: 4194304, blocks: [hash] }
+    };
+    parts.push(data);
+    offset += data.length;
+  }
+  add('package.json', JSON.stringify({ name: 'exiled-exchange-2', version, main: 'main.js' }));
+  add('index.html', html);
+  add('assets/test.js', '// table-stripped account-status .priceCurrency .normalizedPriceCurrency');
+  add('data/ja/items.ndjson', ['transmute', 'aug', 'regal', 'exalted', 'chaos', 'divine']
+    .map(tradeTag => JSON.stringify({ name: 'テスト ' + tradeTag, tradeTag })).join('\n'));
+  const json = Buffer.from(JSON.stringify(header));
+  const prefix = Buffer.alloc(16 + 4 * Math.ceil(json.length / 4));
+  [4, prefix.length - 8, prefix.length - 12, json.length].forEach((n, i) => prefix.writeUInt32LE(n, 4 * i));
+  json.copy(prefix, 16);
+  return Buffer.concat([prefix, ...parts]);
+}
+
+function fixture(t, initial = example()) {
+  const output = path.resolve(__dirname, '..', 'dist');
+  fs.mkdirSync(output, { recursive: true });
+  const parent = fs.realpathSync.native(output);
+  const root = fs.mkdtempSync(path.join(parent, 'test-'));
+  t.after(() => {
+    assert.equal(path.dirname(fs.realpathSync.native(root)), parent);
+    assert.match(path.basename(root), /^test-[a-zA-Z0-9]{6}$/);
+    fs.rmSync(root, { recursive: true });
+  });
+  const target = path.join(root, 'resources', 'app.asar');
+  const backupDir = path.join(root, 'backups');
+  const exe = path.join(root, appName);
+  fs.mkdirSync(path.dirname(target));
+  fs.writeFileSync(exe, 'placeholder');
+  fs.writeFileSync(target, initial);
+  const read = () => fs.readFileSync(target);
+  const run = (mode, options) => update({
+    mode, root, backupDir, readLabels: () => labels, ensureClosed() {},
+    expectedHash: sha256(read()), ...options
+  });
+  return { target, backupDir, exe, read, run };
+}
+
+test('check is read-only, apply changes just index.html, restore is byte exact', t => {
+  const { run, read, backupDir, exe } = fixture(t);
+  const original = read();
+  assert.equal(run('check').outcome, 'ready');
+  assert.equal(run('restore').outcome, 'clean');
+  assert.equal(fs.existsSync(backupDir), false);
+  assert.deepEqual(read(), original);
+  const first = run('apply');
+  assert.equal(first.outcome, 'applied');
+  assert.deepEqual(fs.readFileSync(first.backup), original);
+  const before = openArchive(original), after = openArchive(read());
+  assert.match(after.read('index.html').toString(), /<script data-ee2-jp>/);
+  for (const key of before.entries.keys()) {
+    if (key !== 'index.html') assert.deepEqual(after.read(key), before.read(key));
+  }
+  assert.equal(run('check').outcome, 'current');
+  assert.equal(run('apply').outcome, 'current');
+  const change = { readLabels: () => ({ ...labels, compact: !labels.compact }) };
+  assert.equal(run('check', change).outcome, 'outdated');
+  assert.equal(run('apply', change).backup, first.backup);
+  assert.equal(run('restore', { readLabels: () => assert.fail('restore needs no dictionary') }).outcome, 'restored');
+  assert.deepEqual(read(), original);
+  assert.equal(fs.readFileSync(exe, 'utf8'), 'placeholder');
+});
+
+test('each build gets its own backup and cannot restore the previous version', t => {
+  const { run, target, read } = fixture(t);
+  const old = run('apply');
+  const next = example('0.0.2');
+  fs.writeFileSync(target, next);
+  assert.equal(run('restore').outcome, 'clean');
+  assert.notEqual(run('apply').backup, old.backup);
+  run('restore');
+  assert.deepEqual(read(), next);
+});
+
+test('unrecognized layout prompts an update and leaves the files alone', t => {
+  const unsupported = example('0.0.3', '<body>different layout</body>');
+  const { run, read, backupDir } = fixture(t, unsupported);
+  let phase;
+  assert.throws(() => run('apply', { report: e => { phase = e.phase ?? phase; } }),
+    error => classify(error, phase) === 'update' && /未対応/.test(error.message));
+  assert.deepEqual(read(), unsupported);
+  assert.equal(fs.existsSync(backupDir), false);
+});
+
+test('refuses a running application, stale confirmation, or concurrent update', t => {
+  const { run, read, target } = fixture(t);
+  const original = read();
+  assert.throws(() => run('apply', { ensureClosed() { throw Error('running'); } }), /running/);
+  assert.throws(() => run('apply', { expectedHash: '0'.repeat(64) }), { code: 'CHANGED' });
+  assert.deepEqual(read(), original);
+  let checks = 0;
+  const next = example('0.0.4');
+  assert.throws(() => run('apply', {
+    ensureClosed() { if (++checks === 2) fs.writeFileSync(target, next); }
+  }), { code: 'CHANGED' });
+  assert.deepEqual(read(), next);
+  assert.deepEqual(fs.readdirSync(path.dirname(target)), ['app.asar']);
+});
+
+test('refuses a corrupt backup or an unknown modification', t => {
+  const { run, read, target } = fixture(t);
+  const result = run('apply');
+  const patched = read();
+  fs.writeFileSync(result.backup, 'bad');
+  assert.throws(() => run('restore'), /SHA-256/);
+  assert.deepEqual(read(), patched);
+  const pack = openArchive(patched);
+  const unknown = pack.withIndex(pack.read('index.html').toString() + ' ');
+  fs.writeFileSync(target, unknown);
+  assert.throws(() => run('apply'), /記録/);
+  assert.deepEqual(read(), unknown);
+});
+
+test('custom currency labels are escaped and bad settings are reported separately', () => {
+  const input = '</script><b>test</b>';
+  const result = localize(example(), { ...labels, names: { transmute: input } });
+  assert.equal(result.data.names.transmute, input);
+  assert.equal(openArchive(result.bytes).read('index.html').toString().includes(input), false);
+  assert.throws(() => localize(example(), { ...labels, compact: 1 }),
+    error => classify(error, 'layout') === 'labels');
+});

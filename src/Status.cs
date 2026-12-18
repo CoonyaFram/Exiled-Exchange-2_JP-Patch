@@ -1,0 +1,85 @@
+using System;
+
+namespace Ee2JP {
+    internal sealed class Status {
+        public string Title, Hint, Advice, Color, Icon;
+        public Status(string title, string hint, string color, string icon, string advice = null) {
+            Title=title; Hint=hint; Color=color; Icon=icon; Advice=advice;
+        }
+        const string Mint="#72E1B0", Blue="#99C6FF", Amber="#F4C783", Rose="#FFAC97";
+        const string Tick="M3,11 L8,16 19,5";
+        const string Line="M3,10 L18,10";
+        const string Alert="M10,3 L10,12 M10,16 L10,17";
+        const string Reload="M18,8 A8,8 0 1 0 17,15 M18,2 L18,8 12,8";
+
+        public static string Phase(Report r) {
+            return r.patch=="on" ? "適用済み" : r.patch=="off" ? "未適用" : "未確認";
+        }
+        public static string Backup(Report r) {
+            if (r.backup=="verified") return "保存済み";
+            if (r.backup=="none") return "未作成";
+            if (r.backup=="invalid") return "要確認";
+            return "未確認";
+        }
+        public static string Running(Report r) {
+            return r.running == true ? "起動中" : r.running == false ? "停止中" : "未確認";
+        }
+        static Status Problem(Report r, string title, string detail, string advice, bool warning=false) {
+            string phase = r.patch=="on" || r.patch=="off" ? "パッチは" + Phase(r) + "です。" : "";
+            return new Status(title, phase + detail,warning ? Amber : Rose,Alert,advice);
+        }
+        public static Status Describe(Report r) {
+            if (r.kind=="ready" || r.kind=="current" || r.kind=="outdated") {
+                if (r.running == null)
+                    return Problem(r,"起動状態を確認できません","ファイルの書き換えを停止しています。","EE2 を終了してから「再確認」を押してください。");
+                if (r.running == true)
+                    return new Status(Phase(r) + "　·　EE2 が起動中です",
+                        "変更するには、タスクトレイから EE2 を終了して「再確認」を押してください。",Amber,Alert);
+                if (r.kind=="outdated")
+                    return new Status("適用済み・再適用できます","辞書またはパッチの内容が変わりました。再適用すると現在の設定が反映されます。",Amber,Reload);
+                if (r.kind=="current")
+                    return new Status(r.lastOperation=="applied" ? "日本語化を適用しました" : "日本語化は適用済みです",
+                        "いつもの EE2 ショートカットから起動できます。",Mint,Tick);
+                return new Status(r.lastOperation=="restored" ? "元の状態に戻しました" : "日本語化は未適用です",
+                    r.backup=="verified" ? "このバージョンのバックアップを確認しました。再び適用できます。" :
+                    "適用時に元のファイルを自動でバックアップします。",Blue,Line);
+            }
+            switch (r.kind) {
+                case "update":
+                    return Problem(r,"日本語化ツールのアップデートが必要です",
+                        "このバージョンの EE2 には対応していません。",
+                        "対応版の日本語化ツールを入手してください。更新を依頼する際は、下のボタンで診断情報をコピーできます。",true);
+                case "missing":
+                    return Problem(r,"EE2 が見つかりません","標準のインストール先を確認できませんでした。",
+                        "Windows インストール版の Exiled Exchange 2 を標準の場所にインストールし、「再確認」を押してください。",true);
+                case "labels":
+                    return Problem(r,"通貨名の設定を確認してください","labels.json を読み取れませんでした。",
+                        "ファイルの書式を修正するか、ZIP 内の labels.json に戻してください。保存後に「再確認」を押します。");
+                case "backup":
+                    return Problem(r,"バックアップを確認できません","保存ファイルまたは適用記録に問題があります。",
+                        "「詳細を表示」で原因を確認してください。別のバージョンのバックアップを上書きしないでください。");
+                case "running": case "locked": case "process":
+                    return Problem(r,"EE2 の終了を確認してください","ファイルを安全に更新できませんでした。",
+                        "タスクトレイの EE2 を終了してください。更新中であれば完了を待って「再確認」を押してください。",true);
+                case "permission":
+                    return Problem(r,"アクセスできません","ファイルを読み書きする権限がありません。",
+                        "対象のフォルダーとアクセス権を確認し、「再確認」を押してください。");
+                case "space": case "memory":
+                    return Problem(r,"空き容量が不足しています",r.kind=="space"?"バックアップと一時ファイルに空き領域が必要です。":"処理に必要なメモリを確保できません。",
+                        r.kind=="space"?"ディスクに十分な空き容量を確保し、「再確認」を押してください。":"不要なアプリを終了し、「再確認」を押してください。");
+                case "changed": case "other":
+                    return Problem(r,"状態の再確認が必要です","更新や別の操作が行われています。",
+                        "別の処理が終わったら「再確認」を押し、表示されたバージョンを確認してください。",true);
+                case "damaged": case "after":
+                    return Problem(r,"ファイルの検証に失敗しました","EE2 のデータを検証できませんでした。",
+                        "バックアップを保管し、「詳細を表示」でエラーを確認してください。EE2 の修復が必要な場合があります。");
+                case "tool":
+                    return Problem(r,"ツールのファイルが不足しています","必要なファイルを読み込めません。",
+                        "ZIP をフォルダーごと展開し、lib を移動せずに EE2-JP.exe を開いてください。");
+                default:
+                    return Problem(r,"処理を完了できませんでした","「詳細を表示」でエラーを確認できます。",
+                        "EE2 の終了後も解決しない場合は、日本語化ツールのアップデートが必要な可能性があります。診断情報を添えて更新を依頼してください。");
+            }
+        }
+    }
+}

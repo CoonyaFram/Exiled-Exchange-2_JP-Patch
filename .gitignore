@@ -1,0 +1,13 @@
+/dist/
+*.exe
+*.pdb
+*.zip
+*.asar
+*.bak
+*.tmp
+*.log
+*.ndjson
+/EE2-JP-Backups/
+.vs/
+Thumbs.db
+Desktop.ini
