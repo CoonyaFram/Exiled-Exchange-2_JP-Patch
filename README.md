@@ -8,7 +8,7 @@
 
 <p align="center">
   <img src="docs/prices-before.png" width="376" alt="適用前の検索価格は 1 TRANSMUTE (0.3 EX)、一括取引の見出しは EXALT / 一括">
-  <img src="docs/prices-full.png" width="376" alt="適用後の通常表示では検索価格が 1 変成 (0.3 高貴) や 2 高貴なオーブ、一括取引の見出しが 高貴 / 一括">
+  <img src="docs/prices-full.png" width="376" alt="適用後の初期設定では、游明朝 Demibold で 1 変成 (0.3 高貴) や 2 高貴なオーブ、一括取引の見出しは 高貴 / 一括 と表示">
 </p>
 
 <details>
@@ -26,13 +26,13 @@
 </details>
 
 <details>
-<summary>日本語フォントを選ぶ</summary>
+<summary>日本語フォントを選ぶ（初期設定は游明朝 Demibold）</summary>
 
-「元のフォント」のほか、**游明朝 Demibold**、**游明朝 Regular**、**BIZ UDP明朝 Medium**、**ＭＳ Ｐ明朝**を選べます。PC にない書体は「未導入」と表示されます。
+**游明朝 Demibold** が入っていない PC では「元のフォント」が選ばれます。ほかに游明朝 Regular、BIZ UDP明朝 Medium、ＭＳ Ｐ明朝も選べます。数字の書体は変わりません。
 
-![游明朝 Demibold を選んだ画面。左に元の英語、右に日本語の価格を表示](docs/font-preview.png)
+![初期設定のプレビュー。左に元の英語、右に游明朝 Demibold で日本語の価格を表示](docs/font-preview.png)
 
-数字は元の書体のままです。[価格一覧での比較](docs/fonts.png)もご覧ください。
+[価格一覧で5種類の書体を見比べる](docs/fonts.png)
 
 </details>
 
@@ -42,7 +42,7 @@
 
 1. [最新版の「Assets」](https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/releases/latest) から `EE2-JP-Windows-` で始まる ZIP をダウンロードし、すべて展開します。
 2. タスクトレイから Exiled Exchange 2 を終了し、`EE2-JP.exe` を開きます。
-3. フォントと表示形式を選び、プレビューを確認して **「日本語化を適用」→「適用する」** を押します。初期設定は[元のフォント・通常表示](docs/ready.png)です。
+3. [初期設定は「游明朝 Demibold」と「通常表示」](docs/ready.png)です。プレビューを確認して **「日本語化を適用」→「適用する」** を押します。
 
 次回からは、いつもどおり Exiled Exchange 2 だけを起動してください。
 

@@ -164,6 +164,27 @@ test('a clean install defaults to full names and keeps custom or already applied
   assert.equal(check().compact, false);
 });
 
+test('a clean installation previews and applies Yu Mincho Demibold until a font is chosen', t => {
+  const { run, read } = fixture(t);
+  const clean = read();
+  const preview = {};
+  run('check', { report: fields => Object.assign(preview, fields) });
+  assert.equal(preview.activeFont, null);
+  assert.equal(preview.font, 'yu-demibold');
+  assert.equal(preview.compact, false);
+  assert.deepEqual(read(), clean);
+  run('apply');
+  assert.equal(inspect(read()).activeFont, 'yu-demibold');
+  assert.deepEqual(read(), localize(clean, labels, 'yu-demibold').bytes);
+  run('apply', { font: 'original' });
+  assert.equal(run('apply').outcome, 'current');
+  assert.equal(inspect(read()).activeFont, 'original');
+  run('restore');
+  run('check', { report: fields => Object.assign(preview, fields) });
+  assert.equal(preview.font, 'yu-demibold');
+  assert.equal(preview.activeFont, null);
+});
+
 test('changing just the Japanese font persists independently of the display mode', t => {
   const { run, read } = fixture(t);
   const original = read();
@@ -172,9 +193,8 @@ test('changing just the Japanese font persists independently of the display mode
     const result = run('check', { report: r => Object.assign(fields, r) });
     return { ...fields, ...result };
   };
-  assert.equal(check().activeFont, null);
+  const first = run('apply', { font: 'original' });
   assert.equal(check().font, 'original');
-  const first = run('apply');
   const plain = read();
   const fonts = [
     ['yu-demibold', 'YuMincho-Demibold'], ['yu-regular', 'YuMincho-Regular'],
@@ -372,43 +392,50 @@ function displayExample(options, elements, font) {
   return el => update([{ target: el.firstChild, addedNodes: [] }]);
 }
 
-test('a recycled price cell restores its original font for unrecognized text', () => {
+function textElement(node) {
   const attrs = new Set();
   const styles = new Map();
-  const node = { nodeType: 3, data: '2 exalted' };
-  const price = {
+  const el = {
     firstChild: node, childNodes: [node], hasAttribute: name => attrs.has(name),
     toggleAttribute: (name, on) => on ? attrs.add(name) : attrs.delete(name),
-    style: { setProperty: (k, v) => styles.set(k, v), removeProperty: k => styles.delete(k) }
+    style: {
+      setProperty: (k, v) => styles.set(k, v), removeProperty: k => styles.delete(k),
+      getPropertyValue: k => styles.get(k) ?? ''
+    }
   };
+  node.parentElement = el;
+  return el;
+}
+
+test('a recycled price cell restores its original font for unrecognized text', () => {
+  const node = { nodeType: 3, data: '2 exalted' };
+  const price = textElement(node);
   const row = {
     firstChild: node, isConnected: true, matches: selector => selector === 'tr',
     closest: () => row, querySelector: selector => selector.includes('td:first-child') ? price :
       selector === '.account-status' ? {} : null
   };
-  node.parentElement = price;
   price.closest = () => row;
-  const refresh = displayExample(labels, [row], 'yu-demibold');
+  const refresh = displayExample(labels, [row]);
   refresh(row);
-  assert.equal(attrs.has('data-ee2-jp-text'), true);
-  assert.equal(styles.get('--ee2-jp-base'), 'FontinSmallCaps, FrizQuadrataC');
+  assert.equal(price.hasAttribute('data-ee2-jp-text'), true);
+  assert.equal(price.style.getPropertyValue('--ee2-jp-base'), 'FontinSmallCaps, FrizQuadrataC');
   node.data = '2 unknown';
   refresh(row);
-  assert.equal(attrs.has('data-ee2-jp-text'), false);
-  assert.equal(styles.size, 0);
+  assert.equal(price.hasAttribute('data-ee2-jp-text'), false);
+  assert.equal(price.style.getPropertyValue('--ee2-jp-base'), '');
 });
 
 test('search results use two short labels for converted prices and the selected mode for plain prices', () => {
   for (const compact of [false, true]) {
     const node = { nodeType: 3, data: '1 transmute (0.3 ex)' };
-    const price = { firstChild: node, childNodes: [node], toggleAttribute() {} };
+    const price = textElement(node);
     const row = {
       firstChild: node, isConnected: true, matches: selector => selector === 'tr',
       closest: () => row,
       querySelector: selector => selector.includes('td:first-child') ? price :
         selector === '.account-status' ? {} : null
     };
-    node.parentElement = price;
     price.closest = () => row;
     const refresh = displayExample({
       ...labels, compact, names: { aug: '増強のオーブ' }, short: { ...labels.short, aug: '増' }
@@ -432,8 +459,8 @@ test('search results use two short labels for converted prices and the selected 
 test('async currency changes in #price-window keep the bulk heading short in both modes', () => {
   for (const compact of [false, true]) {
     const text = { nodeType: 3, data: 'exalt' };
-    const label = { firstChild: text, childNodes: [text], matches: selector => selector === 'span' };
-    text.parentElement = label;
+    const label = textElement(text);
+    label.matches = selector => selector === 'span';
     // The real header has div.flex.pl-1 inside a table row, outside the rate popup.
     const cells = [label, { textContent: '\u2009/\u2009' }, { textContent: '一括' }];
     const ratio = {
@@ -450,6 +477,7 @@ test('async currency changes in #price-window keep the bulk heading short in bot
       selectors.split(',').some(selector => el.matches(selector.trim())));
     const refresh = displayExample({ ...labels, compact }, [row]);
     assert.equal(text.data, '高貴');
+    assert.equal(label.hasAttribute('data-ee2-jp-text'), true);
     for (const [key, expected] of [['div', '神'], ['exalt', '高貴'], ['chaos', 'カオス']]) {
       text.data = key;
       refresh(label);
@@ -462,11 +490,10 @@ test('async currency changes in #price-window keep the bulk heading short in bot
 test('rate rows always use short units, even after a live update or with an older dictionary', () => {
   for (const compact of [false, true]) {
     const node = { nodeType: 3, data: '0.1 div ⇒ 27 ex' };
-    const rate = {
-      childNodes: [node], firstChild: node, isConnected: true,
-      matches: selector => selector.includes('.tippy-content'), closest: () => rate
-    };
-    node.parentElement = rate;
+    const rate = textElement(node);
+    rate.isConnected = true;
+    rate.matches = selector => selector.includes('.tippy-content');
+    rate.closest = () => rate;
     const refresh = displayExample({ ...labels, compact, short: {} }, [rate]);
     assert.equal(node.data, '0.1 神 ⇒ 27 高貴');
     node.data = '0.9 div ⇒ 2,300 c';
@@ -475,6 +502,7 @@ test('rate rows always use short units, even after a live update or with an olde
     node.data = '0.9 div ⇒ 23 unknown';
     refresh(rate);
     assert.equal(node.data, '0.9 div ⇒ 23 unknown');
+    assert.equal(rate.hasAttribute('data-ee2-jp-text'), false);
   }
 });
 

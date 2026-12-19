@@ -15,7 +15,7 @@ using System.Windows.Shapes;
 [assembly: AssemblyTitle("EE2 日本語化ツール")]
 [assembly: AssemblyProduct("EE2-JP")]
 [assembly: AssemblyDescription("Exiled Exchange 2 の価格チェックに日本語の通貨名を表示する非公式ツール")]
-[assembly: AssemblyVersion("5.5.0.0")]
+[assembly: AssemblyVersion("5.5.1.0")]
 
 namespace Ee2JP {
     // WPF Glyphs can load a pack URI directly. Keep the installed game's
@@ -209,6 +209,8 @@ namespace Ee2JP {
         }
 
         internal void Show(Report r) {
+            // A clean installation must start on an enabled choice. Keep applied settings on upgrades.
+            if (r.kind=="ready" && !available.Contains(r.SelectedFont.Id)) r.font="original";
             state=r;
             var fonts=Get<Panel>("FontPicker");
             fonts.IsEnabled=r.HasPreview;

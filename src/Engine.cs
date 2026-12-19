@@ -34,7 +34,7 @@ namespace Ee2JP {
         }
         public string Caption { get { return Id=="original" || Id=="ms-pmincho" ? Name : Name+" "+Style; } }
         public static readonly PriceFont[] Choices = {
-            new PriceFont("original","元のフォント","標準",null,400),
+            new PriceFont("original","元のフォント","本体と同じ",null,400),
             new PriceFont("yu-demibold","游明朝","Demibold","Yu Mincho",600),
             new PriceFont("yu-regular","游明朝","Regular","Yu Mincho",400),
             new PriceFont("biz-udp","BIZ UDP明朝","Medium","BIZ UDPMincho",500),
