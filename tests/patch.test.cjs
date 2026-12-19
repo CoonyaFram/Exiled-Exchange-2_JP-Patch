@@ -298,6 +298,37 @@ function displayExample(options, elements) {
   return el => update([{ target: el.firstChild, addedNodes: [] }]);
 }
 
+test('search results use two short labels for converted prices and the selected mode for plain prices', () => {
+  for (const compact of [false, true]) {
+    const node = { nodeType: 3, data: '1 transmute (0.3 ex)' };
+    const price = { firstChild: node, childNodes: [node], toggleAttribute() {} };
+    const row = {
+      firstChild: node, isConnected: true, matches: selector => selector === 'tr',
+      closest: () => row,
+      querySelector: selector => selector.includes('td:first-child') ? price :
+        selector === '.account-status' ? {} : null
+    };
+    node.parentElement = price;
+    price.closest = () => row;
+    const refresh = displayExample({
+      ...labels, compact, names: { aug: '増強のオーブ' }, short: { ...labels.short, aug: '増' }
+    }, [row]);
+    assert.equal(node.data, '1 変成 (0.3 高貴)');
+    for (const [input, expected] of [
+      ['1 aug', compact ? '1 増' : '1 増強のオーブ'],
+      ['12 AUG (0.5 DIV)', '12 増 (0.5 神)'],
+      ['1,000 aug (2.1 c)', '1,000 増 (2.1 カオス)'],
+      ['2 unknown (1 ex)', '2 unknown (1 高貴)'],
+      ['1 aug', compact ? '1 増' : '1 増強のオーブ']
+    ]) {
+      node.data = input;
+      refresh(row);
+      refresh(row);
+      assert.equal(node.data, expected);
+    }
+  }
+});
+
 test('async currency changes in #price-window keep the bulk heading short in both modes', () => {
   for (const compact of [false, true]) {
     const text = { nodeType: 3, data: 'exalt' };

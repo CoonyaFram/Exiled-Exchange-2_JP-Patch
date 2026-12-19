@@ -13,7 +13,7 @@ using System.Windows.Shapes;
 [assembly: AssemblyTitle("EE2 日本語化ツール")]
 [assembly: AssemblyProduct("EE2-JP")]
 [assembly: AssemblyDescription("Exiled Exchange 2 の価格チェックに日本語の通貨名を表示する非公式ツール")]
-[assembly: AssemblyVersion("5.4.0.0")]
+[assembly: AssemblyVersion("5.4.1.0")]
 
 namespace Ee2JP {
     internal sealed class Ui {
@@ -157,20 +157,24 @@ namespace Ee2JP {
                 VerticalAlignment=VerticalAlignment.Center, FontSize=14, Foreground=BrushOf(color),
                 TextTrimming=TextTrimming.CharacterEllipsis, ToolTip=value };
         }
+        static string PriceExample(Report r, int index) {
+            if (r==null || !r.HasPreview) return "—";
+            if (index==0) return "1 "+r.shortPreview[0]+" (0.3 "+r.unit+")";
+            return "1 "+(r.compact ? r.shortPreview[index] : r.preview[index]);
+        }
+
         void SetRows(Report r) {
             var rows=Get<StackPanel>("Rows");
             rows.Children.Clear();
-            string[] names=r!=null && r.HasPreview ? (r.compact ? r.shortPreview : r.preview) : null;
-            var amounts = new[]{"0.3","0.3","1"};
-            var codes = new[]{"TRANSMUTE","AUG","REGAL"};
+            var examples = new[]{"1 TRANSMUTE (0.3 EX)","1 AUG","1 REGAL"};
             for(int i=0;i<3;i++) {
                 var g=new Grid { Height=39, Background=BrushOf(i==1?"#1D2A3B":"#00000000") };
                 g.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(46,GridUnitType.Star)});
                 g.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(24)});
                 g.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(54,GridUnitType.Star)});
-                var before=Cell("1 "+codes[i]+" ("+amounts[i]+" EX)","#B4C3D8");
+                var before=Cell(examples[i],"#B4C3D8");
                 before.FontFamily=new FontFamily("Segoe UI");
-                var after=Cell(names==null?"—":"1 "+names[i]+" ("+amounts[i]+" "+r.unit+")","#F3F6FA");
+                var after=Cell(PriceExample(r,i),"#F3F6FA");
                 after.FontWeight=FontWeights.SemiBold;
                 var arrow=new System.Windows.Shapes.Path { Data=Geometry.Parse("M0,6 L15,6 M10,1 L15,6 10,11"),
                     Width=17,Height=13, Stroke=BrushOf("#BA995F"),StrokeLineJoin=PenLineJoin.Round,
@@ -217,7 +221,7 @@ namespace Ee2JP {
             Text("PromptBody").Text="Exiled Exchange 2  v"+state.version+"\n"+
                 "適用中のパッチ　"+state.AppliedInfo+"\n"+
                 (apply ? "適用後のパッチ　"+PatchRelease.Included : "復元後のパッチ　未適用")+"\n\n"+(apply?
-                "価格欄の表示例　1 "+(state.compact ? state.shortPreview[0] : state.preview[0])+" (0.3 "+state.unit+")\n"+
+                "価格欄の表示例　"+PriceExample(state,0)+"　／　"+PriceExample(state,1)+"\n"+
                 (state.patch=="on" ? "最初のバックアップを残したまま、表示を更新します。" :
                  "元のファイルをバックアップしてから、通貨名を日本語にします。"):
                 "このバージョンのバックアップを照合し、価格欄を元の表示に戻します。EE2 の設定はそのままです。");
