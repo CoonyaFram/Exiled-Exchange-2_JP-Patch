@@ -26,6 +26,25 @@ namespace Ee2JP {
         }
     }
 
+    internal sealed class PriceFont {
+        public readonly string Id, Name, Style, Family;
+        public readonly int Weight;
+        PriceFont(string id,string name,string style,string family,int weight) {
+            Id=id; Name=name; Style=style; Family=family; Weight=weight;
+        }
+        public string Caption { get { return Id=="original" || Id=="ms-pmincho" ? Name : Name+" "+Style; } }
+        public static readonly PriceFont[] Choices = {
+            new PriceFont("original","元のフォント","標準",null,400),
+            new PriceFont("yu-demibold","游明朝","Demibold","Yu Mincho",600),
+            new PriceFont("yu-regular","游明朝","Regular","Yu Mincho",400),
+            new PriceFont("biz-udp","BIZ UDP明朝","Medium","BIZ UDPMincho",500),
+            new PriceFont("ms-pmincho","ＭＳ Ｐ明朝","Regular","MS PMincho",400)
+        };
+        public static PriceFont Find(string id) {
+            return Array.Find(Choices, item => item.Id==id) ?? Choices[0];
+        }
+    }
+
     internal sealed class Report {
         public string kind { get; set; }
         public string phase { get; set; }
@@ -40,9 +59,14 @@ namespace Ee2JP {
         public string reason { get; set; }
         public string[] preview { get; set; }
         public string[] shortPreview { get; set; }
+        public string priceTypeface { get; set; }
         public string labelsHash { get; set; }
         public bool compact { get; set; }
         public bool? activeCompact { get; set; }
+        public string font { get; set; }
+        public string activeFont { get; set; }
+        public PriceFont SelectedFont { get { return PriceFont.Find(font); } }
+        public PriceFont AppliedFont { get { return PriceFont.Find(activeFont); } }
         public bool Chosen;
         public bool HasPreview { get {
             return (kind=="ready" || kind=="current" || kind=="outdated") &&
@@ -50,6 +74,9 @@ namespace Ee2JP {
                 Regex.IsMatch(labelsHash ?? "", "^[0-9a-f]{64}$");
         }}
         public bool ModeChanged { get { return activeCompact.HasValue && activeCompact.Value!=compact; }}
+        public bool FontChanged { get { return patch=="on" && AppliedFont!=SelectedFont; }}
+        public bool SelectionChanged { get { return ModeChanged || FontChanged; }}
+        public string Selection { get { return DisplayMode+" / "+SelectedFont.Caption; }}
         public bool SameVersion { get { return activeRelease!=null && activeRelease.version==PatchRelease.Included.version; }}
         public bool Downgrade { get {
             Version active;
@@ -75,7 +102,7 @@ namespace Ee2JP {
         public string lastOperation { get; set; }
         public bool CanApply { get {
             return running == false && HasPreview &&
-                (kind == "ready" || kind == "outdated" || (kind == "current" && ModeChanged)) &&
+                (kind == "ready" || kind == "outdated" || (kind == "current" && SelectionChanged)) &&
                 Regex.IsMatch(hash ?? "", "^[0-9a-f]{64}$");
         }}
         public bool CanRestore { get {
@@ -163,7 +190,7 @@ namespace Ee2JP {
                 var bridge = Path.Combine(tool,"lib","bridge.cjs");
                 string args = "\"" + bridge + "\" " + mode + (mode == "check" ? "" : " " + previous.hash);
                 if (mode=="apply")
-                    args += (previous.compact ? " compact " : " full ") + previous.labelsHash;
+                    args += (previous.compact ? " compact " : " full ") + previous.labelsHash + " " + previous.SelectedFont.Id;
                 var start = new ProcessStartInfo(exe,args) {
                     WorkingDirectory = tool, UseShellExecute = false, CreateNoWindow = true,
                     RedirectStandardOutput = true, RedirectStandardError = true,
@@ -205,6 +232,7 @@ namespace Ee2JP {
                     if (mode == "check") {
                         if (previous!=null && previous.Chosen && previous.hash==r.hash && previous.root==r.root && r.HasPreview) {
                             r.compact=previous.compact;
+                            r.font=previous.SelectedFont.Id;
                             r.Chosen=true;
                         }
                         return r;

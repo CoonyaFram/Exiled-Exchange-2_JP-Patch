@@ -23,7 +23,16 @@
   <img src="docs/prices-short.png" width="376" alt="短縮表示の検索価格は 2 高貴、所持分は 19 高貴">
 </p>
 
-あとから切り替えるには、Exiled Exchange 2 を終了し、ツールで[表示形式を選び直して](docs/change.png)「変更を再適用」→「適用する」を押します。
+</details>
+
+<details>
+<summary>日本語フォントを選ぶ</summary>
+
+「元のフォント」のほか、**游明朝 Demibold**、**游明朝 Regular**、**BIZ UDP明朝 Medium**、**ＭＳ Ｐ明朝**を選べます。PC にない書体は「未導入」と表示されます。
+
+![游明朝 Demibold を選んだ画面。左に元の英語、右に日本語の価格を表示](docs/font-preview.png)
+
+数字は元の書体のままです。[価格一覧での比較](docs/fonts.png)もご覧ください。
 
 </details>
 
@@ -33,7 +42,7 @@
 
 1. [最新版の「Assets」](https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/releases/latest) から `EE2-JP-Windows-` で始まる ZIP をダウンロードし、すべて展開します。
 2. タスクトレイから Exiled Exchange 2 を終了し、`EE2-JP.exe` を開きます。
-3. 初期設定は[通常表示](docs/ready.png)です。必要に応じて[短縮表示](docs/compact.png)に切り替え、**「日本語化を適用」→「適用する」** を押します。
+3. フォントと表示形式を選び、プレビューを確認して **「日本語化を適用」→「適用する」** を押します。初期設定は[元のフォント・通常表示](docs/ready.png)です。
 
 次回からは、いつもどおり Exiled Exchange 2 だけを起動してください。
 
@@ -44,7 +53,8 @@
 Exiled Exchange 2 を終了してから操作してください。
 
 - **Exiled Exchange 2 の更新後**　`EE2-JP.exe` を開き、「未適用」なら再度適用します。[アップデートを求められた場合](docs/update.png)は、最新版のパッチを確認してください。
-- **パッチの更新**　新しい ZIP を別のフォルダーに展開し、その中の `EE2-JP.exe` を開くと、適用中の表示形式が選ばれます。[更新先](docs/upgrade.png)を確認し、「変更を再適用」→「適用する」を押します。
+- **表示の変更**　[フォントや表示形式を選び直し](docs/change.png)、「変更を再適用」→「適用する」を押します。「元のフォント」を選ぶと日本語のまま書体だけを戻せます。
+- **パッチの更新**　新しい ZIP を別のフォルダーに展開し、`EE2-JP.exe` で[更新先](docs/upgrade.png)を確認して再適用します。適用中のフォントと表示形式を引き継ぎます。
 - **パッチの解除**　ツールと確認画面でそれぞれ「元に戻す」を押します。
 
 適用時に `resources/app.asar` を自動でバックアップし、通貨名の表示処理を追加します。Exiled Exchange 2 の実行ファイルや設定は変わりません。復元には `%LOCALAPPDATA%\EE2-JP-Backups` 内の `.asar.bak` と `.json` が必要です。

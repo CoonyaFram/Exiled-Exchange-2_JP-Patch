@@ -14,7 +14,7 @@ const { localize } = require('../lib/localize.cjs');
 const labels = require('../labels.json');
 const release = require('../lib/release.json');
 
-function example(version = '0.0.1', html = '<body><main id="app"></main></body>', { bulk = true, controls = true } = {}) {
+function example(version = '0.0.1', html = '<body><main id="app"></main></body>', { bulk = true, controls = true, face } = {}) {
   const header = { files: {} };
   const parts = [];
   let offset = 0;
@@ -34,6 +34,7 @@ function example(version = '0.0.1', html = '<body><main id="app"></main></body>'
   }
   add('package.json', JSON.stringify({ name: 'exiled-exchange-2', version, main: 'main.js' }));
   add('index.html', html);
+  if (face) add('assets/Fontin-SmallCaps-Hinted-abc.ttf', face);
   add('assets/test.js', '// table-stripped account-status .priceCurrency .normalizedPriceCurrency');
   if (controls) add('assets/controls.js', '// xchgRateCurrency currency_only_exalted filter_exalt_divine currencyText');
   if (bulk) add('assets/bulk.js', '// trade-table-heading xchgExalted trade_result.you_have trade_result.stack');
@@ -163,6 +164,75 @@ test('a clean install defaults to full names and keeps custom or already applied
   assert.equal(check().compact, false);
 });
 
+test('changing just the Japanese font persists independently of the display mode', t => {
+  const { run, read } = fixture(t);
+  const original = read();
+  const check = () => {
+    const fields = {};
+    const result = run('check', { report: r => Object.assign(fields, r) });
+    return { ...fields, ...result };
+  };
+  assert.equal(check().activeFont, null);
+  assert.equal(check().font, 'original');
+  const first = run('apply');
+  const plain = read();
+  const fonts = [
+    ['yu-demibold', 'YuMincho-Demibold'], ['yu-regular', 'YuMincho-Regular'],
+    ['biz-udp', 'BIZ-UDPMincho-Medium'], ['ms-pmincho', 'MS-PMincho']
+  ];
+  for (const [font, name] of fonts) {
+    const result = run('apply', { font });
+    assert.equal(result.outcome, 'applied');
+    assert.equal(result.backup, first.backup);
+    const current = check();
+    assert.equal(current.font, font);
+    assert.equal(current.activeFont, font);
+    assert.equal(current.compact, false);
+    assert.equal(current.outcome, 'current');
+    const html = openArchive(read()).read('index.html').toString();
+    assert.ok(html.includes('local("' + name + '")'));
+    assert.match(html, /unicode-range:U\+3000-30FF/);
+    assert.doesNotMatch(html, /url\(/);
+    assert.equal(run('apply').outcome, 'current');
+  }
+  run('apply', { compact: true });
+  assert.equal(check().font, 'ms-pmincho');
+  run('apply', { font: 'original' });
+  assert.equal(check().compact, true);
+  run('apply', { compact: false });
+  assert.deepEqual(read(), plain);
+  assert.doesNotMatch(openArchive(read()).read('index.html').toString(), /@font-face/);
+  run('restore');
+  assert.deepEqual(read(), original);
+});
+
+test('font ids are restricted to the picker and old patches keep native typography', t => {
+  const { run, read, backupDir } = fixture(t);
+  const original = read();
+  for (const font of ['other', '__proto__', 'constructor', 'x"></style>', ['yu-regular']]) {
+    assert.throws(() => run('apply', { font }), /フォント/);
+    assert.equal(fs.existsSync(backupDir), false);
+    assert.deepEqual(read(), original);
+  }
+  const legacy = inspect(example('1.0.1', '<body><script data-ee2-jp>f(...[{},false]);</script></body>'));
+  assert.equal(legacy.activeFont, 'original');
+  assert.equal(legacy.activeCompact, false);
+});
+
+test('the optional English preview font comes from the local archive only', t => {
+  const face = Buffer.concat([Buffer.from([0, 1, 0, 0]), Buffer.from('synthetic font sample')]);
+  const {run,read}=fixture(t, example(undefined,undefined,{face}));
+  const report={};
+  run('check',{report:r=>Object.assign(report,r)});
+  assert.equal(report.priceTypeface,face.toString('base64'));
+  run('apply',{font:'yu-regular'});
+  assert.equal(openArchive(read()).read('index.html').includes(report.priceTypeface), false);
+  assert.equal(localize(example(),labels).priceTypeface, null);
+  for (const invalid of [Buffer.alloc(2), Buffer.alloc(30), Buffer.alloc(300000)]) {
+    assert.equal(localize(example(undefined, undefined, {face:invalid}), labels).priceTypeface, null);
+  }
+});
+
 test('previews are read-only and selecting either display mode survives a fresh check', t => {
   const { run, read, backupDir } = fixture(t);
   const original = read();
@@ -286,12 +356,13 @@ test('bulk labels stay abbreviated without changing full names or the selected s
 });
 
 // Exercise the script generated from our synthetic example, never an installed archive.
-function displayExample(options, elements) {
-  const { bytes } = localize(example(), options);
+function displayExample(options, elements, font) {
+  const { bytes } = localize(example(), options, font);
   const html = openArchive(bytes).read('index.html').toString();
   const script = /<script data-ee2-jp>([\s\S]*?)<\/script>/.exec(html)[1];
   let update;
   vm.runInNewContext(script, {
+    getComputedStyle: () => ({ fontFamily: 'FontinSmallCaps, FrizQuadrataC' }),
     document: { body: {}, querySelectorAll: () => elements },
     MutationObserver: class {
       constructor(fn) { update = fn; }
@@ -300,6 +371,32 @@ function displayExample(options, elements) {
   });
   return el => update([{ target: el.firstChild, addedNodes: [] }]);
 }
+
+test('a recycled price cell restores its original font for unrecognized text', () => {
+  const attrs = new Set();
+  const styles = new Map();
+  const node = { nodeType: 3, data: '2 exalted' };
+  const price = {
+    firstChild: node, childNodes: [node], hasAttribute: name => attrs.has(name),
+    toggleAttribute: (name, on) => on ? attrs.add(name) : attrs.delete(name),
+    style: { setProperty: (k, v) => styles.set(k, v), removeProperty: k => styles.delete(k) }
+  };
+  const row = {
+    firstChild: node, isConnected: true, matches: selector => selector === 'tr',
+    closest: () => row, querySelector: selector => selector.includes('td:first-child') ? price :
+      selector === '.account-status' ? {} : null
+  };
+  node.parentElement = price;
+  price.closest = () => row;
+  const refresh = displayExample(labels, [row], 'yu-demibold');
+  refresh(row);
+  assert.equal(attrs.has('data-ee2-jp-text'), true);
+  assert.equal(styles.get('--ee2-jp-base'), 'FontinSmallCaps, FrizQuadrataC');
+  node.data = '2 unknown';
+  refresh(row);
+  assert.equal(attrs.has('data-ee2-jp-text'), false);
+  assert.equal(styles.size, 0);
+});
 
 test('search results use two short labels for converted prices and the selected mode for plain prices', () => {
   for (const compact of [false, true]) {

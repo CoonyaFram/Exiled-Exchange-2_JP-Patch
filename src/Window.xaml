@@ -70,6 +70,37 @@
     </Setter.Value>
    </Setter>
   </Style>
+  <Style x:Key="FontChoice" TargetType="RadioButton">
+   <Setter Property="Foreground" Value="#D0DCED"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Height" Value="58"/>
+   <Setter Property="Margin" Value="3,0"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="RadioButton">
+      <Border Name="tile" BorderThickness="1" CornerRadius="7" Background="#192537" BorderBrush="#34465F" Padding="4,3">
+       <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="tile" Property="Background" Value="#293D55"/>
+       </Trigger>
+       <Trigger Property="IsChecked" Value="True">
+        <Setter TargetName="tile" Property="BorderBrush" Value="#9ACCFF"/>
+        <Setter TargetName="tile" Property="Background" Value="#223F60"/>
+        <Setter Property="Foreground" Value="#ECF5FF"/>
+       </Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True">
+        <Setter TargetName="tile" Property="BorderBrush" Value="#FFD793"/>
+       </Trigger>
+       <Trigger Property="IsEnabled" Value="False">
+        <Setter TargetName="tile" Property="Opacity" Value="0.53"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
   <Style x:Key="Fine" TargetType="TextBlock">
    <Setter Property="Foreground" Value="#A6B5C9"/><Setter Property="FontSize" Value="13"/>
   </Style>
@@ -85,7 +116,7 @@
  <Grid Name="Surface" Background="#111925">
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel Name="Base">
-    <Grid Margin="26,22,26,20">
+    <Grid Margin="26,16,26,16">
      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
      <Viewbox Width="46" Height="48" Margin="0,0,14,0">
       <Canvas Width="48" Height="50">
@@ -106,7 +137,7 @@
     </Grid>
     <Border Style="{StaticResource Panel}" Margin="26,0,26,0">
      <StackPanel>
-      <Grid Margin="20,18,20,17" MinHeight="66">
+      <Grid Margin="20,15,20,14" MinHeight="57">
        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
        <Border Name="Badge" Width="40" Height="40" CornerRadius="20" Background="#29374A" VerticalAlignment="Top" Margin="0,2,14,0">
         <Path Name="Symbol" Width="21" Height="21" Stroke="#DCE7F5" StrokeThickness="2.1" StrokeLineJoin="Round"
@@ -157,10 +188,16 @@
       </UniformGrid>
      </StackPanel>
     </Border>
-    <Grid Margin="26,21,26,23">
+    <Grid Margin="26,17,26,18">
      <StackPanel Name="Example">
+      <Grid Margin="2,0,2,9">
+       <TextBlock FontSize="15" FontWeight="SemiBold" Text="日本語フォント"/>
+       <TextBlock Name="FontHint" Style="{StaticResource Fine}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+      </Grid>
+      <UniformGrid Name="FontPicker" Columns="5" Margin="-3,0,-3,14" IsEnabled="False"
+       AutomationProperties.Name="日本語フォント"/>
       <Grid Margin="2,0,0,11">
-       <TextBlock FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center">価格欄の表示例</TextBlock>
+       <TextBlock FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center">価格欄のプレビュー</TextBlock>
        <Border Name="ModePicker" IsEnabled="False" HorizontalAlignment="Right" Padding="3" CornerRadius="9"
          Background="#172232" BorderBrush="#34465F" BorderThickness="1">
         <StackPanel Orientation="Horizontal" AutomationProperties.Name="通貨名の表示形式">
@@ -171,7 +208,7 @@
         </StackPanel>
        </Border>
       </Grid>
-      <Border Style="{StaticResource Panel}" Background="#172232">
+      <Border Style="{StaticResource Panel}" Background="#354052" BorderBrush="#3F4E63" CornerRadius="8">
        <StackPanel Name="Rows"/>
       </Border>
      </StackPanel>

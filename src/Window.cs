@@ -1,10 +1,12 @@
 using System;
 using System.IO;
+using System.IO.Packaging;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
@@ -13,10 +15,51 @@ using System.Windows.Shapes;
 [assembly: AssemblyTitle("EE2 日本語化ツール")]
 [assembly: AssemblyProduct("EE2-JP")]
 [assembly: AssemblyDescription("Exiled Exchange 2 の価格チェックに日本語の通貨名を表示する非公式ツール")]
-[assembly: AssemblyVersion("5.4.2.0")]
+[assembly: AssemblyVersion("5.5.0.0")]
 
 namespace Ee2JP {
+    // WPF Glyphs can load a pack URI directly. Keep the installed game's
+    // Small Caps face in memory for this window only, never in the ZIP or on disk.
+    internal sealed class PriceTypeface : IDisposable {
+        readonly Uri store = new Uri("memory://ee2jp/"+Guid.NewGuid().ToString("N"));
+        Package package;
+        string source;
+        public Uri Face { get; private set; }
+        public void Load(string encoded) {
+            if (encoded==source) return;
+            Dispose();
+            if (String.IsNullOrEmpty(encoded) || encoded.Length>350000) return;
+            source=encoded;
+            try {
+                byte[] bytes=Convert.FromBase64String(encoded);
+                package=Package.Open(new MemoryStream(),FileMode.Create,FileAccess.ReadWrite);
+                var part=package.CreatePart(new Uri("/price.ttf",UriKind.Relative),"application/x-font-ttf");
+                using (var stream=part.GetStream()) stream.Write(bytes,0,bytes.Length);
+                package.Flush();
+                PackageStore.AddPackage(store,package);
+                var uri=PackUriHelper.Create(store,part.Uri);
+                var face=new GlyphTypeface(uri);
+                foreach (char c in "0123456789 transmute().xgl")
+                    if (!face.CharacterToGlyphMap.ContainsKey(c)) { Dispose(); return; }
+                Face=uri;
+            } catch (Exception) {
+                // A preview font is optional. Keep the system-font fallback.
+                Dispose();
+            }
+        }
+        public void Dispose() {
+            if (package!=null) {
+                PackageStore.RemovePackage(store);
+                package.Close();
+                package=null;
+            }
+            Face=null;
+            source=null;
+        }
+    }
+
     internal sealed class Ui {
+        readonly PriceTypeface priceTypeface=new PriceTypeface();
         readonly Func<string,Report,Report> worker;
         internal Window View;
         internal Report state;
@@ -39,6 +82,7 @@ namespace Ee2JP {
             View.MaxHeight = SystemParameters.WorkArea.Height;
             View.MaxWidth = SystemParameters.WorkArea.Width;
             Btn("Refresh").Click += (s,e) => Begin("check");
+            BuildFontPicker();
             Get<RadioButton>("Full").Checked += (s,e) => Choose(false);
             Get<RadioButton>("Compact").Checked += (s,e) => Choose(true);
             Btn("Apply").Click += (s,e) => OpenDialog("apply");
@@ -57,7 +101,7 @@ namespace Ee2JP {
                 if (e.Key==Key.F5 && dialog==null && !busy) { Begin("check"); e.Handled=true; }
             };
             View.Closing += (s,e) => { if (busy) e.Cancel=true; };
-            View.Closed += (s,e) => { closed=true; };
+            View.Closed += (s,e) => { closed=true; priceTypeface.Dispose(); };
             Btn("Refresh").IsEnabled=false;
             Btn("Details").IsEnabled=false;
             SetRows(null);
@@ -71,6 +115,7 @@ namespace Ee2JP {
                 !(mode=="apply" && state.CanApply || mode=="restore" && state.CanRestore))) return;
             busy=true;
             Get<Border>("ModePicker").IsEnabled=false;
+            Get<Panel>("FontPicker").IsEnabled=false;
             foreach (string k in new[]{"Apply","Restore","Refresh","Details","CopyError"}) Btn(k).IsEnabled=false;
             Get<ProgressBar>("Progress").Visibility=Visibility.Visible;
             string verb = mode=="apply" ? "日本語化を適用しています" :
@@ -97,10 +142,55 @@ namespace Ee2JP {
             Get<System.Windows.Shapes.Path>("Symbol").Stroke=BrushOf(s.Color);
         }
 
-        void Choose(bool compact) {
-            if (busy || dialog!=null || state==null || !state.HasPreview || state.compact==compact) return;
+        static bool Installed(PriceFont font) {
+            if (font.Family==null) return true;
+            try {
+                var face = new Typeface(new FontFamily(font.Family),FontStyles.Normal,
+                    FontWeight.FromOpenTypeWeight(font.Weight),FontStretches.Normal);
+                GlyphTypeface glyph;
+                if (!face.TryGetGlyphTypeface(out glyph) || glyph.StyleSimulations!=StyleSimulations.None ||
+                    glyph.Weight.ToOpenTypeWeight()!=font.Weight) return false;
+                foreach (string name in glyph.FamilyNames.Values)
+                    if (name==font.Family || name==font.Family+" "+font.Style) return true;
+            } catch (IOException) {} catch (ArgumentException) {}
+            return false;
+        }
+
+        readonly System.Collections.Generic.HashSet<string> available=new System.Collections.Generic.HashSet<string>();
+        void BuildFontPicker() {
+            var panel=Get<Panel>("FontPicker");
+            foreach (var font in PriceFont.Choices) {
+                bool found=Installed(font);
+                if (found) available.Add(font.Id);
+                var label=new TextBlock {Text=font.Name,FontSize=15,HorizontalAlignment=HorizontalAlignment.Center};
+                if (found && font.Family!=null) {
+                    label.FontFamily=new FontFamily(font.Family);
+                    label.FontWeight=FontWeight.FromOpenTypeWeight(font.Weight);
+                } else label.FontWeight=FontWeights.SemiBold;
+                var detail=new TextBlock {Text=font.Style+(found?"":"・未導入"),FontSize=found?12:11,
+                    HorizontalAlignment=HorizontalAlignment.Center,Opacity=.85,Margin=new Thickness(0,1,0,0)};
+                var stack=new StackPanel();
+                stack.Children.Add(label); stack.Children.Add(detail);
+                var option=new RadioButton {GroupName="JapaneseFont", Tag=font,
+                    Style=(Style)View.FindResource("FontChoice"), IsEnabled=found,
+                    ToolTip=found?font.Caption:font.Caption+" はこのPCにインストールされていません。",
+                    Content=new Viewbox {Child=stack,StretchDirection=StretchDirection.DownOnly}};
+                System.Windows.Automation.AutomationProperties.SetName(option,font.Caption+(found?"":" 未導入"));
+                ToolTipService.SetShowOnDisabled(option,true);
+                option.Checked += (s,e) => {
+                    if (state!=null && found) Choose(state.compact,font);
+                };
+                panel.Children.Add(option);
+            }
+        }
+
+        void Choose(bool compact,PriceFont font=null) {
+            if (busy || dialog!=null || state==null || !state.HasPreview) return;
+            font=font ?? state.SelectedFont;
+            if (state.compact==compact && state.SelectedFont==font) return;
             // Only update the view. The worker is invoked after explicit confirmation.
             state.compact=compact;
+            state.font=font.Id;
             state.Chosen=true;
             state.lastOperation=null;
             Show(state);
@@ -110,16 +200,23 @@ namespace Ee2JP {
             Text("ActivePatch").Text=r.AppliedPatch;
             Text("ActiveDate").Text=r.activeRelease!=null ? r.activeRelease.DateText : "";
             bool same=r.SameVersion && r.HasPreview;
-            Text("TargetLabel").Text=same ? (r.ModeChanged ? "変更後の表示" : "適用中の表示") : r.TargetLabel;
+            Text("TargetLabel").Text=same ? (r.SelectionChanged ? "変更後の表示" : "適用中の表示") : r.TargetLabel;
             Text("TargetPatch").Text=same ? r.DisplayMode : "v"+PatchRelease.Included.version;
             Text("TargetPatch").Foreground=BrushOf(same ? "#F1F4FA" : "#FFD78F");
-            Text("TargetDate").Text=same ? "" : PatchRelease.Included.DateText;
+            Text("TargetDate").Text=same ? r.SelectedFont.Caption : PatchRelease.Included.DateText;
             Get<System.Windows.Shapes.Path>("ChangeArrow").Visibility=
                 !same && r.HasPreview ? Visibility.Visible : Visibility.Hidden;
         }
 
         internal void Show(Report r) {
             state=r;
+            var fonts=Get<Panel>("FontPicker");
+            fonts.IsEnabled=r.HasPreview;
+            foreach (RadioButton item in fonts.Children)
+                item.IsChecked=r.HasPreview && item.Tag==r.SelectedFont;
+            Text("FontHint").Text=!r.HasPreview ? "" :
+                !available.Contains(r.SelectedFont.Id) ? "未導入のため元のフォントで表示します" :
+                r.patch=="on" && !r.SameVersion ? "適用中　"+r.AppliedFont.Caption : "数字は元のフォントのままです";
             Get<Border>("ModePicker").IsEnabled=r.HasPreview;
             Get<RadioButton>("Full").IsChecked=r.HasPreview && !r.compact;
             Get<RadioButton>("Compact").IsChecked=r.HasPreview && r.compact;
@@ -139,7 +236,7 @@ namespace Ee2JP {
             SetRows(r);
             Btn("CopyError").Content="診断情報をコピー";
             Btn("CopyError").IsEnabled=Btn("Details").IsEnabled=Btn("Refresh").IsEnabled=true;
-            Btn("Apply").Content=r.Downgrade ? "旧版を適用" : r.kind=="outdated" || r.ModeChanged ? "変更を再適用" :
+            Btn("Apply").Content=r.Downgrade ? "旧版を適用" : r.kind=="outdated" || r.SelectionChanged ? "変更を再適用" :
                 r.kind=="current" ? "適用済み" : "日本語化を適用";
             Btn("Apply").IsEnabled=r.CanApply;
             Btn("Restore").IsEnabled=r.CanRestore;
@@ -163,19 +260,49 @@ namespace Ee2JP {
             return "1 "+(r.compact ? r.shortPreview[index] : r.preview[index]);
         }
 
+        void SetPreviewFont(TextBlock cell,PriceFont choice) {
+            bool useFace=choice.Family!=null && available.Contains(choice.Id);
+            var family=new FontFamily(useFace?choice.Family:"Meiryo, Yu Gothic UI");
+            var weight=FontWeight.FromOpenTypeWeight(useFace?choice.Weight:400);
+            var parts=System.Text.RegularExpressions.Regex.Split(cell.Text,
+                @"([\u3000-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]+)");
+            cell.Inlines.Clear();
+            for (int i=0;i<parts.Length;i++) {
+                var run=new Run(parts[i]);
+                if (i%2==1) { run.FontFamily=family; run.FontWeight=weight; }
+                cell.Inlines.Add(run);
+            }
+        }
+
+        FrameworkElement OriginalPrice(string example) {
+            if (priceTypeface.Face==null) {
+                var fallback=Cell(example,"#FFFFFF");
+                fallback.FontFamily=new FontFamily("Georgia, Times New Roman");
+                fallback.FontSize=13;
+                return fallback;
+            }
+            var price=new Glyphs { FontUri=priceTypeface.Face, FontRenderingEmSize=14,
+                UnicodeString=example.ToLowerInvariant(), Fill=Brushes.White,
+                Margin=new Thickness(15,0,12,0),VerticalAlignment=VerticalAlignment.Center,
+                HorizontalAlignment=HorizontalAlignment.Left,ToolTip=example };
+            System.Windows.Automation.AutomationProperties.SetName(price,example);
+            return price;
+        }
+
         void SetRows(Report r) {
             var rows=Get<StackPanel>("Rows");
             rows.Children.Clear();
+            priceTypeface.Load(r==null ? null : r.priceTypeface);
             var examples = new[]{"1 TRANSMUTE (0.3 EX)","1 AUG","1 REGAL"};
             for(int i=0;i<3;i++) {
-                var g=new Grid { Height=39, Background=BrushOf(i==1?"#1D2A3B":"#00000000") };
+                var g=new Grid { Height=34, Background=i==1?BrushOf("#2D3748"):Brushes.Transparent };
                 g.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(46,GridUnitType.Star)});
                 g.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(24)});
                 g.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(54,GridUnitType.Star)});
-                var before=Cell(examples[i],"#B4C3D8");
-                before.FontFamily=new FontFamily("Segoe UI");
-                var after=Cell(PriceExample(r,i),"#F3F6FA");
+                var before=OriginalPrice(examples[i]);
+                var after=Cell(PriceExample(r,i),"#FFFFFF");
                 after.FontWeight=FontWeights.SemiBold;
+                if (r!=null && r.HasPreview) SetPreviewFont(after,r.SelectedFont);
                 var arrow=new System.Windows.Shapes.Path { Data=Geometry.Parse("M0,6 L15,6 M10,1 L15,6 10,11"),
                     Width=17,Height=13, Stroke=BrushOf("#BA995F"),StrokeLineJoin=PenLineJoin.Round,
                     HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center, StrokeThickness=1.6 };
@@ -193,8 +320,8 @@ namespace Ee2JP {
             text.AppendLine("適用状態　"+Status.Phase(r));
             text.AppendLine("適用中のパッチ　"+r.AppliedInfo);
             text.AppendLine(r.TargetLabel+"　"+PatchRelease.Included);
-            if (r.activeCompact.HasValue) text.AppendLine("適用中の表示　"+(r.activeCompact.Value?"短縮表示":"通常表示"));
-            if (r.HasPreview) text.AppendLine("選択中の表示　"+r.DisplayMode);
+            if (r.activeCompact.HasValue) text.AppendLine("適用中の表示　"+(r.activeCompact.Value?"短縮表示":"通常表示")+" / "+r.AppliedFont.Caption);
+            if (r.HasPreview) text.AppendLine("選択中の表示　"+r.Selection);
             text.AppendLine("バックアップ　"+Status.Backup(r));
             text.AppendLine("判定　"+r.kind+" / "+(r.phase??"start"));
             if (!String.IsNullOrWhiteSpace(r.reason)) text.AppendLine("詳細　"+r.reason);
@@ -221,6 +348,7 @@ namespace Ee2JP {
             Text("PromptBody").Text="Exiled Exchange 2  v"+state.version+"\n"+
                 "適用中のパッチ　"+state.AppliedInfo+"\n"+
                 (apply ? "適用後のパッチ　"+PatchRelease.Included : "復元後のパッチ　未適用")+"\n\n"+(apply?
+                "日本語フォント　"+state.SelectedFont.Caption+"\n"+
                 "価格欄の表示例　"+PriceExample(state,0)+"　／　"+PriceExample(state,1)+"\n"+
                 (state.patch=="on" ? "最初のバックアップを残したまま、表示を更新します。" :
                  "元のファイルをバックアップしてから、通貨名を日本語にします。"):

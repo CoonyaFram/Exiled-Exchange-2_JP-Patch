@@ -40,10 +40,10 @@ namespace Ee2JP {
                         "このツールで再適用すると、古いバージョンに戻ります。",Amber,Alert);
                 if (r.kind=="outdated" && !r.SameVersion)
                     return new Status("日本語化の更新があります",
-                        "「変更を再適用」で、"+r.DisplayMode+"のパッチに更新できます。",Amber,Reload);
-                if (r.ModeChanged)
+                        "「変更を再適用」で、選択した表示形式とフォントに更新できます。",Amber,Reload);
+                if (r.SelectionChanged)
                     return new Status("表示の変更はまだ反映されていません",
-                        "現在は"+(r.activeCompact.Value ? "短縮表示" : "通常表示")+"です。「変更を再適用」で"+r.DisplayMode+"に切り替わります。",Amber,Reload);
+                        "適用中　"+(r.activeCompact==true ? "短縮表示" : "通常表示")+" / "+r.AppliedFont.Caption,Amber,Reload);
                 if (r.kind=="outdated")
                     return new Status("同じバージョンで変更があります","「変更を再適用」で、同梱パッチと辞書の変更を反映できます。",Amber,Reload);
                 if (r.kind=="current")
