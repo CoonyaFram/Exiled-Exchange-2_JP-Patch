@@ -1,6 +1,6 @@
-# EE2 日本語化パッチ
+# Exiled Exchange 2 日本語化パッチ
 
-[Exiled Exchange 2（EE2）](https://github.com/Kvan7/Exiled-Exchange-2) の価格チェックに表示される通貨名を日本語にする、Windows 用の非公式パッチです。価格や検索条件は変わりません。
+[Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) の価格チェックに表示される通貨名を日本語にする、Windows 用の非公式パッチです。価格や検索条件は変わりません。
 
 **[ダウンロード](https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/releases/latest)**　[使い方](#使い方)　[更新と復元](#更新と復元)
 
@@ -23,31 +23,31 @@
   <img src="docs/prices-full.png" width="376" alt="通常表示の検索価格は 2 高貴なオーブ、所持分は 19 高貴なオーブ">
 </p>
 
-あとから切り替えるには、EE2 を終了し、ツールで[表示形式を選び直して](docs/change.png)「変更を再適用」を押します。
+あとから切り替えるには、Exiled Exchange 2 を終了し、ツールで[表示形式を選び直して](docs/change.png)「変更を再適用」を押します。
 
 </details>
 
 ## 使い方
 
-標準の場所にインストールした EE2 と .NET Framework 4.8 が必要です。ポータブル版は非対応です。
+標準の場所にインストールした Exiled Exchange 2 と .NET Framework 4.8 が必要です。ポータブル版は非対応です。
 
 1. [最新版の「Assets」](https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/releases/latest) から `EE2-JP-Windows-` で始まる ZIP をダウンロードし、すべて展開します。
-2. タスクトレイから EE2 を終了し、`EE2-JP.exe` を開きます。
+2. タスクトレイから Exiled Exchange 2 を終了し、`EE2-JP.exe` を開きます。
 3. 表示形式を選び、**「日本語化を適用」→「適用する」** を押します。
 
-次回からは、いつもどおり EE2 だけを起動してください。
+次回からは、いつもどおり Exiled Exchange 2 だけを起動してください。
 
 > `EE2-JP.exe` は未署名です。警告が出た場合は実行を中止し、配布元とファイルを確認してください。
 
 ## 更新と復元
 
-EE2 を終了してから操作してください。
+Exiled Exchange 2 を終了してから操作してください。
 
-- **EE2 本体の更新後**　`EE2-JP.exe` を開き、「未適用」なら再度適用します。[アップデートを求められた場合](docs/update.png)は、最新版のパッチを確認してください。
+- **Exiled Exchange 2 の更新後**　`EE2-JP.exe` を開き、「未適用」なら再度適用します。[アップデートを求められた場合](docs/update.png)は、最新版のパッチを確認してください。
 - **パッチの更新**　新しい ZIP を別のフォルダーに展開し、その中の `EE2-JP.exe` を開きます。[更新先のバージョン](docs/upgrade.png)を確認し、「変更を再適用」→「適用する」を押します。
 - **パッチの解除**　ツールと確認画面でそれぞれ「元に戻す」を押します。
 
-適用時に `resources/app.asar` を自動でバックアップし、通貨名の表示処理を追加します。EE2 の実行ファイルや設定は変わりません。復元には `%LOCALAPPDATA%\EE2-JP-Backups` 内の `.asar.bak` と `.json` が必要です。
+適用時に `resources/app.asar` を自動でバックアップし、通貨名の表示処理を追加します。Exiled Exchange 2 の実行ファイルや設定は変わりません。復元には `%LOCALAPPDATA%\EE2-JP-Backups` 内の `.asar.bak` と `.json` が必要です。
 
 ---
 
