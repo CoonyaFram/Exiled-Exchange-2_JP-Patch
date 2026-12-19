@@ -145,19 +145,22 @@ test('check never reports an applied version from an unverified backup', t => {
   assert.deepEqual(fields.targetRelease, release);
 });
 
-test('the packaged default is compact, while a custom default and an applied mode take precedence', t => {
+test('a clean install defaults to full names and keeps custom or already applied choices', t => {
   const { run } = fixture(t);
   const check = (config = labels) => {
     const preview = {};
     run('check', { readLabels: () => config, report: fields => Object.assign(preview, fields) });
     return preview;
   };
-  assert.equal(check().compact, true);
-  assert.equal(check({ ...labels, compact: false }).compact, false);
-  run('apply', { compact: false });
   assert.equal(check().compact, false);
-  run('restore');
+  const preferShort = { ...labels, compact: true };
+  assert.equal(check(preferShort).compact, true);
+  run('apply');
+  assert.equal(check(preferShort).compact, false);
+  run('apply', { compact: true });
   assert.equal(check().compact, true);
+  run('restore');
+  assert.equal(check().compact, false);
 });
 
 test('previews are read-only and selecting either display mode survives a fresh check', t => {

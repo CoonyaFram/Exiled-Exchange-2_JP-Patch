@@ -13,7 +13,7 @@ using System.Windows.Shapes;
 [assembly: AssemblyTitle("EE2 日本語化ツール")]
 [assembly: AssemblyProduct("EE2-JP")]
 [assembly: AssemblyDescription("Exiled Exchange 2 の価格チェックに日本語の通貨名を表示する非公式ツール")]
-[assembly: AssemblyVersion("5.4.1.0")]
+[assembly: AssemblyVersion("5.4.2.0")]
 
 namespace Ee2JP {
     internal sealed class Ui {
