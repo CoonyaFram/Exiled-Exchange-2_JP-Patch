@@ -15,7 +15,7 @@ using System.Windows.Shapes;
 [assembly: AssemblyTitle("EE2 日本語化ツール")]
 [assembly: AssemblyProduct("EE2-JP")]
 [assembly: AssemblyDescription("Exiled Exchange 2 の価格チェックに日本語の通貨名を表示する非公式ツール")]
-[assembly: AssemblyVersion("5.6.0.0")]
+[assembly: AssemblyVersion("5.6.1.0")]
 
 namespace Ee2JP {
     // WPF Glyphs can load a pack URI directly. Keep the installed game's
@@ -143,33 +143,33 @@ namespace Ee2JP {
             Get<System.Windows.Shapes.Path>("Symbol").Stroke=BrushOf(s.Color);
         }
 
-        static bool Installed(PriceFont font) {
-            if (font.Family==null) return true;
+        static Typeface InstalledFace(PriceFont font) {
             try {
                 var face = new Typeface(new FontFamily(font.Family),FontStyles.Normal,
                     FontWeight.FromOpenTypeWeight(font.Weight),FontStretches.Normal);
                 GlyphTypeface glyph;
                 if (!face.TryGetGlyphTypeface(out glyph) || glyph.StyleSimulations!=StyleSimulations.None ||
-                    glyph.Weight.ToOpenTypeWeight()!=font.Weight) return false;
+                    glyph.Weight.ToOpenTypeWeight()!=font.Weight) return null;
                 foreach (string name in glyph.FamilyNames.Values)
-                    if (name==font.Family || name==font.Family+" "+font.Style) return true;
+                    if (name==font.Family || name==font.Family+" "+font.Style) return face;
             } catch (IOException) {} catch (ArgumentException) {}
-            return false;
+            return null;
         }
 
-        readonly System.Collections.Generic.HashSet<string> available=new System.Collections.Generic.HashSet<string>();
+        readonly System.Collections.Generic.Dictionary<string,Typeface> available=new System.Collections.Generic.Dictionary<string,Typeface>();
         void BuildFontPicker() {
             var panel=Get<Panel>("FontPicker");
             foreach (var font in PriceFont.Choices) {
-                bool found=Installed(font);
-                if (found) available.Add(font.Id);
+                var face=InstalledFace(font);
+                bool found=face!=null;
                 var label=new TextBlock {Text=font.Name,FontSize=15,HorizontalAlignment=HorizontalAlignment.Center};
-                if (found && font.Family!=null) {
-                    label.FontFamily=new FontFamily(font.Family);
-                    label.FontWeight=FontWeight.FromOpenTypeWeight(font.Weight);
-                } else label.FontWeight=FontWeights.SemiBold;
                 var detail=new TextBlock {Text=font.Style+(found?"":"・未導入"),FontSize=found?12:11,
                     HorizontalAlignment=HorizontalAlignment.Center,Opacity=.85,Margin=new Thickness(0,1,0,0)};
+                if (found) {
+                    available.Add(font.Id,face);
+                    label.FontFamily=detail.FontFamily=face.FontFamily;
+                    label.FontWeight=detail.FontWeight=face.Weight;
+                }
                 var stack=new StackPanel();
                 stack.Children.Add(label); stack.Children.Add(detail);
                 var option=new RadioButton {GroupName="JapaneseFont", Tag=font,
@@ -211,16 +211,21 @@ namespace Ee2JP {
 
         internal void Show(Report r) {
             // A clean installation must start on an enabled choice. Keep applied settings on upgrades.
-            bool missing=r.kind=="ready" && !available.Contains(r.SelectedFont.Id);
-            if (missing) { r.font="original"; r.remembered=false; }
+            bool missing=r.kind=="ready" && !available.ContainsKey(r.SelectedFont.Id);
+            if (missing) {
+                var installed=Array.Find(PriceFont.Choices, f => available.ContainsKey(f.Id));
+                r.font=(installed ?? PriceFont.Choices[0]).Id;
+                r.remembered=false;
+            }
             state=r;
             var fonts=Get<Panel>("FontPicker");
             fonts.IsEnabled=r.HasPreview;
             foreach (RadioButton item in fonts.Children)
                 item.IsChecked=r.HasPreview && item.Tag==r.SelectedFont;
             Text("FontHint").Text=!r.HasPreview ? "" :
-                missing || !available.Contains(r.SelectedFont.Id) ? "未導入のため元のフォントで表示します" :
-                r.patch=="on" && !r.SameVersion ? "適用中　"+r.AppliedFont.Caption : "数字は元のフォントのままです";
+                !available.ContainsKey(r.SelectedFont.Id) ? "未導入のため代替書体で表示します" :
+                missing ? "未導入のため別の書体を選択しました" :
+                r.patch=="on" && !r.SameVersion ? "適用中　"+r.AppliedFontCaption : "数字の書体は変わりません";
             Get<Border>("ModePicker").IsEnabled=r.HasPreview;
             Get<RadioButton>("Full").IsChecked=r.HasPreview && !r.compact;
             Get<RadioButton>("Compact").IsChecked=r.HasPreview && r.compact;
@@ -265,15 +270,14 @@ namespace Ee2JP {
         }
 
         void SetPreviewFont(TextBlock cell,PriceFont choice) {
-            bool useFace=choice.Family!=null && available.Contains(choice.Id);
-            var family=new FontFamily(useFace?choice.Family:"Meiryo, Yu Gothic UI");
-            var weight=FontWeight.FromOpenTypeWeight(useFace?choice.Weight:400);
+            Typeface face;
+            if (!available.TryGetValue(choice.Id,out face)) face=new Typeface("Meiryo, Yu Gothic UI");
             var parts=System.Text.RegularExpressions.Regex.Split(cell.Text,
                 @"([\u3000-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]+)");
             cell.Inlines.Clear();
             for (int i=0;i<parts.Length;i++) {
                 var run=new Run(parts[i]);
-                if (i%2==1) { run.FontFamily=family; run.FontWeight=weight; }
+                if (i%2==1) { run.FontFamily=face.FontFamily; run.FontWeight=face.Weight; }
                 cell.Inlines.Add(run);
             }
         }
@@ -324,7 +328,7 @@ namespace Ee2JP {
             text.AppendLine("適用状態　"+Status.Phase(r));
             text.AppendLine("適用中のパッチ　"+r.AppliedInfo);
             text.AppendLine(r.TargetLabel+"　"+PatchRelease.Included);
-            if (r.activeCompact.HasValue) text.AppendLine("適用中の表示　"+(r.activeCompact.Value?"短縮表示":"通常表示")+" / "+r.AppliedFont.Caption);
+            if (r.activeCompact.HasValue) text.AppendLine("適用中の表示　"+(r.activeCompact.Value?"短縮表示":"通常表示")+" / "+r.AppliedFontCaption);
             if (r.HasPreview) text.AppendLine("選択中の表示　"+r.Selection);
             if (r.HasPreview) text.AppendLine(@"表示設定の保存先　%LOCALAPPDATA%\EE2-JP-Backups\display.json");
             text.AppendLine("バックアップ　"+Status.Backup(r));

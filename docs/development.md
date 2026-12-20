@@ -27,7 +27,7 @@ node --test ./tests/patch.test.cjs
 3. テストを実行し、PowerShell 7 で下記のように対象バージョンの ZIP を検証します。
 
 ```powershell
-$tag = 'v5.6.0'  # ビルドするバージョンに合わせて変更
+$tag = 'v5.6.1'  # ビルドするバージョンに合わせて変更
 ./scripts/package.ps1 -Tag $tag
 Get-FileHash -Algorithm SHA256 -LiteralPath "./dist/EE2-JP-Windows-$tag.zip"
 ```

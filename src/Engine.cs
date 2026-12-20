@@ -32,9 +32,8 @@ namespace Ee2JP {
         PriceFont(string id,string name,string style,string family,int weight) {
             Id=id; Name=name; Style=style; Family=family; Weight=weight;
         }
-        public string Caption { get { return Id=="original" || Id=="ms-pmincho" ? Name : Name+" "+Style; } }
+        public string Caption { get { return Id=="ms-pmincho" ? Name : Name+" "+Style; } }
         public static readonly PriceFont[] Choices = {
-            new PriceFont("original","元のフォント","本体と同じ",null,400),
             new PriceFont("yu-gothic-ui","Yu Gothic UI","Semibold","Yu Gothic UI",600),
             new PriceFont("yu-demibold","游明朝","Demibold","Yu Mincho",600),
             new PriceFont("yu-regular","游明朝","Regular","Yu Mincho",400),
@@ -69,7 +68,7 @@ namespace Ee2JP {
         public bool remembered { get; set; }
         public bool? displaySaved { get; set; }
         public PriceFont SelectedFont { get { return PriceFont.Find(font); } }
-        public PriceFont AppliedFont { get { return PriceFont.Find(activeFont); } }
+        public string AppliedFontCaption { get { return activeFont=="original" ? "書体指定なし（旧版）" : PriceFont.Find(activeFont).Caption; } }
         public bool Chosen;
         public bool HasPreview { get {
             return (kind=="ready" || kind=="current" || kind=="outdated") &&
@@ -77,7 +76,7 @@ namespace Ee2JP {
                 Regex.IsMatch(labelsHash ?? "", "^[0-9a-f]{64}$");
         }}
         public bool ModeChanged { get { return activeCompact.HasValue && activeCompact.Value!=compact; }}
-        public bool FontChanged { get { return patch=="on" && AppliedFont!=SelectedFont; }}
+        public bool FontChanged { get { return patch=="on" && activeFont!=SelectedFont.Id; }}
         public bool SelectionChanged { get { return ModeChanged || FontChanged; }}
         public bool SaveOnly { get { return kind=="current" && !SelectionChanged && displaySaved==false; }}
         public string Selection { get { return DisplayMode+" / "+SelectedFont.Caption; }}

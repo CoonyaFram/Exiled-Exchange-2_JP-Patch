@@ -169,7 +169,7 @@ test('a clean install defaults to full names and keeps custom or already applied
   assert.equal(check().compact, true);
 });
 
-test('the default is the tool UI font and an explicit native font survives restoration', t => {
+test('the tool UI font remains the default and an explicit font survives restoration', t => {
   const { run, read } = fixture(t);
   const clean = read();
   const preview = {};
@@ -181,14 +181,35 @@ test('the default is the tool UI font and an explicit native font survives resto
   run('apply');
   assert.equal(inspect(read()).activeFont, 'yu-gothic-ui');
   assert.deepEqual(read(), localize(clean, labels, 'yu-gothic-ui').bytes);
-  run('apply', { font: 'original' });
+  run('apply', { font: 'yu-demibold' });
   assert.equal(run('apply').outcome, 'current');
-  assert.equal(inspect(read()).activeFont, 'original');
+  assert.equal(inspect(read()).activeFont, 'yu-demibold');
   run('restore');
   run('check', { report: fields => Object.assign(preview, fields) });
-  assert.equal(preview.font, 'original');
+  assert.equal(preview.font, 'yu-demibold');
   assert.equal(preview.remembered, true);
   assert.equal(preview.activeFont, null);
+});
+
+test('the retired font in saved preferences keeps the mode and migrates only after apply', t => {
+  const { run, preview, read, display, backupDir } = fixture(t);
+  fs.mkdirSync(backupDir);
+  const clean = read();
+  for (const compact of [true, false]) {
+    const old = JSON.stringify({ font: 'original', compact });
+    fs.writeFileSync(display, old);
+    const ready = preview();
+    assert.equal(ready.font, 'yu-gothic-ui');
+    assert.equal(ready.compact, compact);
+    assert.equal(ready.displaySaved, false);
+    assert.equal(fs.readFileSync(display, 'utf8'), old);
+    assert.deepEqual(read(), clean);
+    run('apply');
+    assert.deepEqual(JSON.parse(fs.readFileSync(display)), { font: 'yu-gothic-ui', compact });
+    assert.equal(preview().activeFont, 'yu-gothic-ui');
+    assert.equal(preview().activeCompact, compact);
+    run('restore');
+  }
 });
 
 test('an app update keeps the last applied settings without applying or reusing a backup', t => {
@@ -222,7 +243,7 @@ test('a preview or failed reapplication cannot replace the last successful setti
   const { run, preview, display, target } = fixture(t);
   const applied = { font: 'ms-pmincho', compact: false };
   run('apply', applied);
-  const edit = { font: 'original', compact: true };
+  const edit = { font: 'yu-gothic-ui', compact: true };
   run('check', edit);
   let count = 0;
   assert.throws(() => run('apply', { ...edit, ensureClosed() {
@@ -283,13 +304,13 @@ test('changing just the Japanese font persists independently of the display mode
     const result = run('check', { report: r => Object.assign(fields, r) });
     return { ...fields, ...result };
   };
-  const first = run('apply', { font: 'original' });
-  assert.equal(check().font, 'original');
-  const plain = read();
+  const first = run('apply');
+  assert.equal(check().font, 'yu-gothic-ui');
+  const initial = read();
   const fonts = [
-    ['yu-gothic-ui', 'YuGothicUI-Semibold'],
     ['yu-demibold', 'YuMincho-Demibold'], ['yu-regular', 'YuMincho-Regular'],
-    ['biz-udp', 'BIZ-UDPMincho-Medium'], ['ms-pmincho', 'MS-PMincho']
+    ['biz-udp', 'BIZ-UDPMincho-Medium'], ['ms-pmincho', 'MS-PMincho'],
+    ['yu-gothic-ui', 'YuGothicUI-Semibold']
   ];
   for (const [font, name] of fonts) {
     const result = run('apply', { font });
@@ -307,20 +328,19 @@ test('changing just the Japanese font persists independently of the display mode
     assert.equal(run('apply').outcome, 'current');
   }
   run('apply', { compact: true });
-  assert.equal(check().font, 'ms-pmincho');
-  run('apply', { font: 'original' });
+  assert.equal(check().font, 'yu-gothic-ui');
+  run('apply', { font: 'ms-pmincho' });
   assert.equal(check().compact, true);
-  run('apply', { compact: false });
-  assert.deepEqual(read(), plain);
-  assert.doesNotMatch(openArchive(read()).read('index.html').toString(), /@font-face/);
+  run('apply', { compact: false, font: 'yu-gothic-ui' });
+  assert.deepEqual(read(), initial);
   run('restore');
   assert.deepEqual(read(), original);
 });
 
-test('font ids are restricted to the picker and old patches keep native typography', t => {
+test('the retired font can be recognized in old patches but cannot be applied', t => {
   const { run, read, backupDir } = fixture(t);
   const original = read();
-  for (const font of ['other', '__proto__', 'constructor', 'x"></style>', ['yu-regular']]) {
+  for (const font of ['original', 'other', '__proto__', 'constructor', 'x"></style>', ['yu-regular']]) {
     assert.throws(() => run('apply', { font }), /フォント/);
     assert.equal(fs.existsSync(backupDir), false);
     assert.deepEqual(read(), original);

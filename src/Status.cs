@@ -43,7 +43,7 @@ namespace Ee2JP {
                         "「変更を再適用」で、選択した表示形式とフォントに更新できます。",Amber,Reload);
                 if (r.SelectionChanged)
                     return new Status("表示の変更はまだ反映されていません",
-                        "適用中　"+(r.activeCompact==true ? "短縮表示" : "通常表示")+" / "+r.AppliedFont.Caption,Amber,Reload);
+                        "適用中　"+(r.activeCompact==true ? "短縮表示" : "通常表示")+" / "+r.AppliedFontCaption,Amber,Reload);
                 if (r.kind=="outdated")
                     return new Status("同じバージョンで変更があります","「変更を再適用」で、同梱パッチと辞書の変更を反映できます。",Amber,Reload);
                 if (r.SaveOnly)
@@ -54,7 +54,7 @@ namespace Ee2JP {
                         r.lastOperation=="current" ? "次回用のフォントと表示形式を保存しました。" :
                         r.DisplayMode+"を適用中です。いつものショートカットから EE2 を起動できます。",Mint,Tick);
                 return new Status(r.lastOperation=="restored" ? "元の状態に戻しました" : "日本語化は未適用です",
-                    r.remembered && !r.Chosen ? "前回のフォントと表示形式を選択しました。適用前にプレビューを確認してください。" :
+                    r.remembered && !r.Chosen ? "前回の設定を読み込みました。適用前にプレビューを確認してください。" :
                     r.backup=="verified" ? "このバージョンのバックアップを確認しました。再び適用できます。" :
                     "適用時に元のファイルを自動でバックアップします。",Blue,Line);
             }
