@@ -35,6 +35,7 @@ namespace Ee2JP {
         public string Caption { get { return Id=="original" || Id=="ms-pmincho" ? Name : Name+" "+Style; } }
         public static readonly PriceFont[] Choices = {
             new PriceFont("original","元のフォント","本体と同じ",null,400),
+            new PriceFont("yu-gothic-ui","Yu Gothic UI","Semibold","Yu Gothic UI",600),
             new PriceFont("yu-demibold","游明朝","Demibold","Yu Mincho",600),
             new PriceFont("yu-regular","游明朝","Regular","Yu Mincho",400),
             new PriceFont("biz-udp","BIZ UDP明朝","Medium","BIZ UDPMincho",500),
@@ -65,6 +66,8 @@ namespace Ee2JP {
         public bool? activeCompact { get; set; }
         public string font { get; set; }
         public string activeFont { get; set; }
+        public bool remembered { get; set; }
+        public bool? displaySaved { get; set; }
         public PriceFont SelectedFont { get { return PriceFont.Find(font); } }
         public PriceFont AppliedFont { get { return PriceFont.Find(activeFont); } }
         public bool Chosen;
@@ -76,6 +79,7 @@ namespace Ee2JP {
         public bool ModeChanged { get { return activeCompact.HasValue && activeCompact.Value!=compact; }}
         public bool FontChanged { get { return patch=="on" && AppliedFont!=SelectedFont; }}
         public bool SelectionChanged { get { return ModeChanged || FontChanged; }}
+        public bool SaveOnly { get { return kind=="current" && !SelectionChanged && displaySaved==false; }}
         public string Selection { get { return DisplayMode+" / "+SelectedFont.Caption; }}
         public bool SameVersion { get { return activeRelease!=null && activeRelease.version==PatchRelease.Included.version; }}
         public bool Downgrade { get {
@@ -102,7 +106,7 @@ namespace Ee2JP {
         public string lastOperation { get; set; }
         public bool CanApply { get {
             return running == false && HasPreview &&
-                (kind == "ready" || kind == "outdated" || (kind == "current" && SelectionChanged)) &&
+                (kind == "ready" || kind == "outdated" || SaveOnly || (kind == "current" && SelectionChanged)) &&
                 Regex.IsMatch(hash ?? "", "^[0-9a-f]{64}$");
         }}
         public bool CanRestore { get {

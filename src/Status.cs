@@ -46,10 +46,15 @@ namespace Ee2JP {
                         "適用中　"+(r.activeCompact==true ? "短縮表示" : "通常表示")+" / "+r.AppliedFont.Caption,Amber,Reload);
                 if (r.kind=="outdated")
                     return new Status("同じバージョンで変更があります","「変更を再適用」で、同梱パッチと辞書の変更を反映できます。",Amber,Reload);
+                if (r.SaveOnly)
+                    return new Status("日本語化は適用済みです",
+                        "次回用の設定が未保存です。保存先を確認して「設定を保存」を押してください。",Amber,Alert);
                 if (r.kind=="current")
                     return new Status(r.lastOperation=="applied" ? "日本語化を適用しました" : "日本語化は適用済みです",
+                        r.lastOperation=="current" ? "次回用のフォントと表示形式を保存しました。" :
                         r.DisplayMode+"を適用中です。いつものショートカットから EE2 を起動できます。",Mint,Tick);
                 return new Status(r.lastOperation=="restored" ? "元の状態に戻しました" : "日本語化は未適用です",
+                    r.remembered && !r.Chosen ? "前回のフォントと表示形式を選択しました。適用前にプレビューを確認してください。" :
                     r.backup=="verified" ? "このバージョンのバックアップを確認しました。再び適用できます。" :
                     "適用時に元のファイルを自動でバックアップします。",Blue,Line);
             }

@@ -8,7 +8,7 @@
 
 <p align="center">
   <img src="docs/prices-before.png" width="376" alt="適用前の検索価格は 1 TRANSMUTE (0.3 EX)、一括取引の見出しは EXALT / 一括">
-  <img src="docs/prices-full.png" width="376" alt="適用後の初期設定では、游明朝 Demibold で 1 変成 (0.3 高貴) や 2 高貴なオーブ、一括取引の見出しは 高貴 / 一括 と表示">
+  <img src="docs/prices-full.png" width="376" alt="適用後は Yu Gothic UI Semibold で 1 変成 (0.3 高貴) や 2 高貴なオーブ、一括取引の見出しは 高貴 / 一括 と表示">
 </p>
 
 <details>
@@ -26,13 +26,13 @@
 </details>
 
 <details>
-<summary>日本語フォントを選ぶ（初期設定は游明朝 Demibold）</summary>
+<summary>日本語フォントを選ぶ</summary>
 
-**游明朝 Demibold** が入っていない PC では「元のフォント」が選ばれます。ほかに游明朝 Regular、BIZ UDP明朝 Medium、ＭＳ Ｐ明朝も選べます。数字の書体は変わりません。
+初期設定はツールのボタンと同じ **Yu Gothic UI Semibold** です。游明朝など4種類の明朝体や「元のフォント」も選べます。数字の書体は変わりません。
 
-![初期設定のプレビュー。左に元の英語、右に游明朝 Demibold で日本語の価格を表示](docs/font-preview.png)
+![初期設定のプレビュー。左に元の英語、右に Yu Gothic UI Semibold で日本語の価格を表示](docs/font-preview.png)
 
-[価格一覧で5種類の書体を見比べる](docs/fonts.png)
+[価格一覧で6種類の書体を見比べる](docs/fonts.png)
 
 </details>
 
@@ -42,7 +42,7 @@
 
 1. [最新版の「Assets」](https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/releases/latest) から `EE2-JP-Windows-` で始まる ZIP をダウンロードし、すべて展開します。
 2. タスクトレイから Exiled Exchange 2 を終了し、`EE2-JP.exe` を開きます。
-3. [初期設定は「游明朝 Demibold」と「通常表示」](docs/ready.png)です。プレビューを確認して **「日本語化を適用」→「適用する」** を押します。
+3. [プレビュー](docs/ready.png)を確認して **「日本語化を適用」→「適用する」** を押します。初期設定は「Yu Gothic UI Semibold」と「通常表示」です。
 
 次回からは、いつもどおり Exiled Exchange 2 だけを起動してください。
 
@@ -52,12 +52,14 @@
 
 Exiled Exchange 2 を終了してから操作してください。
 
-- **Exiled Exchange 2 の更新後**　`EE2-JP.exe` を開き、「未適用」なら再度適用します。[アップデートを求められた場合](docs/update.png)は、最新版のパッチを確認してください。
+- **Exiled Exchange 2 の更新後**　`EE2-JP.exe` を開き、「未適用」なら[前回の設定](docs/remembered.png)を確認して再度適用します。[アップデートを求められた場合](docs/update.png)は、最新版のパッチを確認してください。
 - **表示の変更**　[フォントや表示形式を選び直し](docs/change.png)、「変更を再適用」→「適用する」を押します。「元のフォント」を選ぶと日本語のまま書体だけを戻せます。
 - **パッチの更新**　新しい ZIP を別のフォルダーに展開し、`EE2-JP.exe` で[更新先](docs/upgrade.png)を確認して再適用します。適用中のフォントと表示形式を引き継ぎます。
 - **パッチの解除**　ツールと確認画面でそれぞれ「元に戻す」を押します。
 
-適用時に `resources/app.asar` を自動でバックアップし、通貨名の表示処理を追加します。Exiled Exchange 2 の実行ファイルや設定は変わりません。復元には `%LOCALAPPDATA%\EE2-JP-Backups` 内の `.asar.bak` と `.json` が必要です。
+v5.6.0 以降では、適用に成功するとフォントと表示形式を `%LOCALAPPDATA%\EE2-JP-Backups\display.json` に保存します。本体の更新でパッチが外れても、次回はこの設定が選ばれます。
+
+適用時に `resources/app.asar` をバックアップし、通貨名の表示処理を追加します。Exiled Exchange 2 の実行ファイルや設定は変わりません。復元には同じ保存先の `.asar.bak` と `patch-*.json` が必要です。
 
 ---
 

@@ -68,7 +68,12 @@ function fixture(t, initial = example()) {
     mode, root, backupDir, readLabels: () => labels, ensureClosed() {},
     expectedHash: sha256(read()), ...options
   });
-  return { target, backupDir, exe, read, run };
+  const preview = () => {
+    const fields = {};
+    const result = run('check', { report: part => Object.assign(fields, part) });
+    return { ...fields, ...result };
+  };
+  return { target, backupDir, exe, read, run, preview, display: path.join(backupDir, 'display.json') };
 }
 
 test('check is read-only, apply changes just index.html, restore is byte exact', t => {
@@ -161,28 +166,113 @@ test('a clean install defaults to full names and keeps custom or already applied
   run('apply', { compact: true });
   assert.equal(check().compact, true);
   run('restore');
-  assert.equal(check().compact, false);
+  assert.equal(check().compact, true);
 });
 
-test('a clean installation previews and applies Yu Mincho Demibold until a font is chosen', t => {
+test('the default is the tool UI font and an explicit native font survives restoration', t => {
   const { run, read } = fixture(t);
   const clean = read();
   const preview = {};
   run('check', { report: fields => Object.assign(preview, fields) });
   assert.equal(preview.activeFont, null);
-  assert.equal(preview.font, 'yu-demibold');
+  assert.equal(preview.font, 'yu-gothic-ui');
   assert.equal(preview.compact, false);
   assert.deepEqual(read(), clean);
   run('apply');
-  assert.equal(inspect(read()).activeFont, 'yu-demibold');
-  assert.deepEqual(read(), localize(clean, labels, 'yu-demibold').bytes);
+  assert.equal(inspect(read()).activeFont, 'yu-gothic-ui');
+  assert.deepEqual(read(), localize(clean, labels, 'yu-gothic-ui').bytes);
   run('apply', { font: 'original' });
   assert.equal(run('apply').outcome, 'current');
   assert.equal(inspect(read()).activeFont, 'original');
   run('restore');
   run('check', { report: fields => Object.assign(preview, fields) });
-  assert.equal(preview.font, 'yu-demibold');
+  assert.equal(preview.font, 'original');
+  assert.equal(preview.remembered, true);
   assert.equal(preview.activeFont, null);
+});
+
+test('an app update keeps the last applied settings without applying or reusing a backup', t => {
+  const { run, preview, read, target, display } = fixture(t);
+  const choice = { font: 'yu-regular', compact: true };
+  const old = run('apply', choice);
+  assert.deepEqual(JSON.parse(fs.readFileSync(display)), choice);
+  const next = example('0.0.2');
+  fs.writeFileSync(target, next);
+  const ready = preview();
+  assert.equal(ready.outcome, 'ready');
+  assert.notEqual(ready.backupPath, old.backup);
+  assert.equal(fs.existsSync(ready.backupPath), false);
+  assert.equal(ready.activeRelease, null);
+  assert.equal(ready.activeFont, null);
+  assert.equal(ready.activeCompact, null);
+  assert.equal(ready.remembered, true);
+  assert.equal(ready.font, choice.font);
+  assert.equal(ready.compact, choice.compact);
+  assert.deepEqual(read(), next);
+  run('apply');
+  assert.equal(preview().activeFont, choice.font);
+  assert.equal(preview().activeCompact, choice.compact);
+  assert.deepEqual(fs.readFileSync(ready.backupPath), next);
+  run('restore');
+  assert.deepEqual(read(), next);
+  assert.deepEqual(JSON.parse(fs.readFileSync(display)), choice);
+});
+
+test('a preview or failed reapplication cannot replace the last successful settings', t => {
+  const { run, preview, display, target } = fixture(t);
+  const applied = { font: 'ms-pmincho', compact: false };
+  run('apply', applied);
+  const edit = { font: 'original', compact: true };
+  run('check', edit);
+  let count = 0;
+  assert.throws(() => run('apply', { ...edit, ensureClosed() {
+    if (++count === 2) fs.writeFileSync(target, example('0.0.3'));
+  }}), { code: 'CHANGED' });
+  assert.deepEqual(JSON.parse(fs.readFileSync(display)), applied);
+  assert.equal(preview().font, applied.font);
+  assert.equal(preview().compact, false);
+  run('apply', edit);
+  assert.deepEqual(JSON.parse(fs.readFileSync(display)), edit);
+});
+
+test('the verified patch takes precedence, and settings can be saved without touching it', t => {
+  const { run, preview, read, display } = fixture(t);
+  const choice = { font: 'biz-udp', compact: true };
+  run('apply', choice);
+  const installed = read();
+  fs.writeFileSync(display, JSON.stringify({ font: 'original', compact: false }));
+  const current = preview();
+  assert.equal(current.font, choice.font);
+  assert.equal(current.compact, choice.compact);
+  assert.equal(current.remembered, false);
+  assert.equal(current.displaySaved, false);
+  assert.equal(run('apply').outcome, 'current');
+  assert.equal(preview().displaySaved, true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(display)), choice);
+  assert.deepEqual(read(), installed);
+});
+
+test('invalid or unwritable preferences cannot block applying or restoring the app', t => {
+  const { run, preview, read, backupDir, display } = fixture(t);
+  const clean = read();
+  fs.mkdirSync(backupDir);
+  for (const invalid of ['{', 'null', '{"font":"__proto__","compact":true}',
+                         '{"font":"original","compact":"false"}', ' '.repeat(1025)]) {
+    fs.writeFileSync(display, invalid);
+    const ready = preview();
+    assert.equal(ready.remembered, false);
+    assert.equal(ready.font, 'yu-gothic-ui');
+    assert.equal(ready.compact, false);
+    assert.equal(fs.readFileSync(display, 'utf8'), invalid);
+  }
+  fs.unlinkSync(display);
+  fs.mkdirSync(display);
+  assert.equal(run('apply').outcome, 'applied');
+  assert.equal(preview().displaySaved, false);
+  assert.equal(preview().outcome, 'current');
+  assert.equal(run('restore').outcome, 'restored');
+  assert.deepEqual(read(), clean);
+  assert.equal(fs.statSync(display).isDirectory(), true);
 });
 
 test('changing just the Japanese font persists independently of the display mode', t => {
@@ -197,6 +287,7 @@ test('changing just the Japanese font persists independently of the display mode
   assert.equal(check().font, 'original');
   const plain = read();
   const fonts = [
+    ['yu-gothic-ui', 'YuGothicUI-Semibold'],
     ['yu-demibold', 'YuMincho-Demibold'], ['yu-regular', 'YuMincho-Regular'],
     ['biz-udp', 'BIZ-UDPMincho-Medium'], ['ms-pmincho', 'MS-PMincho']
   ];

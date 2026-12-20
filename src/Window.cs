@@ -15,7 +15,7 @@ using System.Windows.Shapes;
 [assembly: AssemblyTitle("EE2 日本語化ツール")]
 [assembly: AssemblyProduct("EE2-JP")]
 [assembly: AssemblyDescription("Exiled Exchange 2 の価格チェックに日本語の通貨名を表示する非公式ツール")]
-[assembly: AssemblyVersion("5.5.1.0")]
+[assembly: AssemblyVersion("5.6.0.0")]
 
 namespace Ee2JP {
     // WPF Glyphs can load a pack URI directly. Keep the installed game's
@@ -118,7 +118,8 @@ namespace Ee2JP {
             Get<Panel>("FontPicker").IsEnabled=false;
             foreach (string k in new[]{"Apply","Restore","Refresh","Details","CopyError"}) Btn(k).IsEnabled=false;
             Get<ProgressBar>("Progress").Visibility=Visibility.Visible;
-            string verb = mode=="apply" ? "日本語化を適用しています" :
+            string verb = mode=="apply" && state.SaveOnly ? "表示設定を保存しています" :
+                mode=="apply" ? "日本語化を適用しています" :
                 mode=="restore" ? "元の状態に戻しています" : "状態を確認しています";
             SetHeading(new Status(verb,mode=="check" ? "EE2 のバージョンとパッチの状態を調べています。" :
                 "処理後にファイルを再確認します。完了まで EE2 は起動しないでください。","#A1C4FA","M18,8 A8,8 0 1 0 17,15 M18,2 L18,8 12,8"));
@@ -210,14 +211,15 @@ namespace Ee2JP {
 
         internal void Show(Report r) {
             // A clean installation must start on an enabled choice. Keep applied settings on upgrades.
-            if (r.kind=="ready" && !available.Contains(r.SelectedFont.Id)) r.font="original";
+            bool missing=r.kind=="ready" && !available.Contains(r.SelectedFont.Id);
+            if (missing) { r.font="original"; r.remembered=false; }
             state=r;
             var fonts=Get<Panel>("FontPicker");
             fonts.IsEnabled=r.HasPreview;
             foreach (RadioButton item in fonts.Children)
                 item.IsChecked=r.HasPreview && item.Tag==r.SelectedFont;
             Text("FontHint").Text=!r.HasPreview ? "" :
-                !available.Contains(r.SelectedFont.Id) ? "未導入のため元のフォントで表示します" :
+                missing || !available.Contains(r.SelectedFont.Id) ? "未導入のため元のフォントで表示します" :
                 r.patch=="on" && !r.SameVersion ? "適用中　"+r.AppliedFont.Caption : "数字は元のフォントのままです";
             Get<Border>("ModePicker").IsEnabled=r.HasPreview;
             Get<RadioButton>("Full").IsChecked=r.HasPreview && !r.compact;
@@ -238,7 +240,7 @@ namespace Ee2JP {
             SetRows(r);
             Btn("CopyError").Content="診断情報をコピー";
             Btn("CopyError").IsEnabled=Btn("Details").IsEnabled=Btn("Refresh").IsEnabled=true;
-            Btn("Apply").Content=r.Downgrade ? "旧版を適用" : r.kind=="outdated" || r.SelectionChanged ? "変更を再適用" :
+            Btn("Apply").Content=r.SaveOnly ? "設定を保存" : r.Downgrade ? "旧版を適用" : r.kind=="outdated" || r.SelectionChanged ? "変更を再適用" :
                 r.kind=="current" ? "適用済み" : "日本語化を適用";
             Btn("Apply").IsEnabled=r.CanApply;
             Btn("Restore").IsEnabled=r.CanRestore;
@@ -324,6 +326,7 @@ namespace Ee2JP {
             text.AppendLine(r.TargetLabel+"　"+PatchRelease.Included);
             if (r.activeCompact.HasValue) text.AppendLine("適用中の表示　"+(r.activeCompact.Value?"短縮表示":"通常表示")+" / "+r.AppliedFont.Caption);
             if (r.HasPreview) text.AppendLine("選択中の表示　"+r.Selection);
+            if (r.HasPreview) text.AppendLine(@"表示設定の保存先　%LOCALAPPDATA%\EE2-JP-Backups\display.json");
             text.AppendLine("バックアップ　"+Status.Backup(r));
             text.AppendLine("判定　"+r.kind+" / "+(r.phase??"start"));
             if (!String.IsNullOrWhiteSpace(r.reason)) text.AppendLine("詳細　"+r.reason);
@@ -360,6 +363,12 @@ namespace Ee2JP {
             Get<TextBox>("ReportBox").Text=details?Diagnostics():"";
             Btn("Cancel").Content=details?"閉じる":"キャンセル";
             Btn("Proceed").Content=details?"診断情報をコピー":!apply?"元に戻す":state.Downgrade?"旧版を適用":"適用する";
+            if (apply && state.SaveOnly) {
+                Text("Prompt").Text="適用中の表示設定を保存しますか？";
+                Text("PromptBody").Text=state.Selection+"\n\n"+@"保存先　%LOCALAPPDATA%\EE2-JP-Backups\display.json"+
+                    "\n\n本体の更新でパッチが外れたときに、この設定を読み込みます。";
+                Btn("Proceed").Content="保存する";
+            }
             Get<Grid>("Dialog").Visibility=Visibility.Visible;
             Btn("Cancel").Focus();
         }
