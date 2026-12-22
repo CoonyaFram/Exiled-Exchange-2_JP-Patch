@@ -9,10 +9,27 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { openArchive, sha256 } = require('../lib/archive.cjs');
 const { appName, update, inspect } = require('../lib/direct.cjs');
-const { classify } = require('../lib/bridge.cjs');
+const { classify, matchesTarget } = require('../lib/bridge.cjs');
 const { localize } = require('../lib/localize.cjs');
 const labels = require('../labels.json');
 const release = require('../lib/release.json');
+
+test('a custom or portable directory must match the selected runtime exactly', () => {
+  const dir = 'D:\\ゲーム\\Exiled Exchange 2 Portable 1.0.104';
+  const exe = path.win32.join(dir, appName);
+  const other = 'C:\\Program Files\\Exiled Exchange 2';
+  assert.ok(matchesTarget(exe, dir, exe));
+  assert.ok(matchesTarget(exe, dir.toLowerCase() + '\\', exe.toUpperCase()));
+  assert.ok(!matchesTarget(exe, other, exe));
+  assert.ok(!matchesTarget(exe, dir, path.win32.join(other, appName)));
+  assert.ok(!matchesTarget(exe + '.old', dir, exe + '.old'));
+  assert.ok(!matchesTarget(exe, undefined, exe));
+  assert.ok(!matchesTarget(exe, dir, undefined));
+  for (const root of ['.', '\\Games', '\\\\server\\share']) {
+    const file = path.win32.join(root, appName);
+    assert.ok(!matchesTarget(file, root, file));
+  }
+});
 
 function example(version = '0.0.1', html = '<body><main id="app"></main></body>', { bulk = true, controls = true, face } = {}) {
   const header = { files: {} };
@@ -75,6 +92,35 @@ function fixture(t, initial = example()) {
   };
   return { target, backupDir, exe, read, run, preview, display: path.join(backupDir, 'display.json') };
 }
+
+test('Windows folder detection and portable archive guards', { skip: process.platform !== 'win32' }, t => {
+  const { execFileSync } = require('node:child_process');
+  const { exe } = fixture(t);
+  const cwd = path.dirname(exe);
+  const compiler = path.join(process.env.SystemRoot, 'Microsoft.NET', 'Framework', 'v4.0.30319', 'csc.exe');
+  const check = path.join(cwd, 'InstallationTests.exe');
+  execFileSync(compiler, ['/nologo', '/utf8output', '/codepage:65001', '/out:' + check,
+    '/r:System.Web.Extensions.dll', '/r:Microsoft.CSharp.dll', '/resource:lib\\release.json,release.json',
+    'tests\\Installations.test.cs', 'src\\Engine.cs', 'src\\Installations.cs', 'src\\Portable.cs'],
+    { cwd: path.join(__dirname, '..'), windowsHide: true, stdio: 'inherit' });
+  execFileSync(check, [], { cwd, windowsHide: true });
+});
+
+test('installed and portable copies share backups without changing the other copy', t => {
+  const installed = fixture(t), portable = fixture(t);
+  const original = installed.read();
+  const backupDir = installed.backupDir;
+  assert.equal(installed.run('apply', { compact: false }).outcome, 'applied');
+  const applied = installed.read();
+  assert.deepEqual(portable.read(), original);
+  assert.equal(portable.run('apply', { backupDir, compact: true }).outcome, 'applied');
+  assert.notDeepEqual(portable.read(), applied);
+  assert.equal(portable.run('restore', { backupDir }).outcome, 'restored');
+  assert.deepEqual(portable.read(), original);
+  assert.deepEqual(installed.read(), applied);
+  assert.equal(installed.run('restore').outcome, 'restored');
+  assert.deepEqual(installed.read(), original);
+});
 
 test('check is read-only, apply changes just index.html, restore is byte exact', t => {
   const { run, read, backupDir, exe } = fixture(t);

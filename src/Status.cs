@@ -52,6 +52,7 @@ namespace Ee2JP {
                 if (r.kind=="current")
                     return new Status(r.lastOperation=="applied" ? "日本語化を適用しました" : "日本語化は適用済みです",
                         r.lastOperation=="current" ? "次回用のフォントと表示形式を保存しました。" :
+                        r.portable ? "展開先の「Exiled Exchange 2 (Portable)」ショートカットから起動してください。" :
                         r.DisplayMode+"を適用中です。いつものショートカットから EE2 を起動できます。",Mint,Tick);
                 return new Status(r.lastOperation=="restored" ? "元の状態に戻しました" : "日本語化は未適用です",
                     r.remembered && !r.Chosen ? "前回の設定を読み込みました。適用前にプレビューを確認してください。" :
@@ -59,13 +60,27 @@ namespace Ee2JP {
                     "適用時に元のファイルを自動でバックアップします。",Blue,Line);
             }
             switch (r.kind) {
+                case "portable":
+                    return new Status("ポータブル版が見つかりました",
+                        "日本語化に使う本体を、配布ファイルと同じ場所に展開します。",Blue,Line,
+                        "配布ファイル　"+System.IO.Path.GetFileName(r.portableFile)+
+                        "\n「ポータブル版を展開」で展開先を確認できます。");
+                case "collision":
+                    return Problem(r,"展開先を確認してください","同名のフォルダーやファイルは上書きしません。",
+                        "展開済みの本体フォルダーを直接選ぶか、ポータブル版の exe を別の場所に置いてください。",true);
+                case "extract":
+                    return Problem(r,"ポータブル版を展開できません","配布ファイルは変更していません。",
+                        "空き容量と書き込み権限を確認してください。Windows の tar で展開できない場合は、展開済みの本体を選べます。",true);
+                case "folder":
+                    return Problem(r,"対象フォルダーを確認してください","選んだ場所で本体を確認できません。",
+                        "Exiled Exchange 2.exe と resources があるフォルダー、または公式ポータブル版の exe があるフォルダーを選んでください。",true);
                 case "update":
                     return Problem(r,"日本語化ツールのアップデートが必要です",
                         "このバージョンの EE2 には対応していません。",
                         "対応版の日本語化ツールを入手してください。更新を依頼する際は、下のボタンで診断情報をコピーできます。",true);
                 case "missing":
-                    return Problem(r,"EE2 が見つかりません","標準のインストール先を確認できませんでした。",
-                        "Windows インストール版の Exiled Exchange 2 を標準の場所にインストールし、「再確認」を押してください。",true);
+                    return Problem(r,"本体が見つかりません","Windows の登録先と標準の場所を確認しました。",
+                        "「フォルダーを選択」から、Exiled Exchange 2 本体または公式ポータブル版の exe があるフォルダーを選んでください。",true);
                 case "labels":
                     return Problem(r,"通貨名の設定を確認してください","labels.json を読み取れませんでした。",
                         "ファイルの書式を修正するか、ZIP 内の labels.json に戻してください。保存後に「再確認」を押します。");

@@ -52,6 +52,9 @@ namespace Ee2JP {
         public PatchRelease activeRelease { get; set; }
         public PatchRelease targetRelease { get; set; }
         public string root { get; set; }
+        public string portableFile, portableDigest;
+        public bool portable;
+        public bool CanExtract { get { return kind=="portable" && portableFile!=null && portableDigest!=null; } }
         public string patch { get; set; }
         public string backup { get; set; }
         public string backupPath { get; set; }
@@ -118,19 +121,14 @@ namespace Ee2JP {
     internal sealed class Engine {
         readonly string tool, local;
         readonly string[] roots;
-        const string Exe = "Exiled Exchange 2.exe";
+        const string Exe = Installations.Exe;
 
         public Engine() : this(AppDomain.CurrentDomain.BaseDirectory,
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), null) {}
         internal Engine(string toolDir, string localDir, string[] candidates) {
             tool = Path.GetFullPath(toolDir);
             local = Path.GetFullPath(localDir);
-            roots = candidates ?? new[] {
-                Path.Combine(local, "Programs"),
-                Environment.GetEnvironmentVariable("ProgramW6432"),
-                Environment.GetEnvironmentVariable("ProgramFiles"),
-                Environment.GetEnvironmentVariable("ProgramFiles(x86)")
-            };
+            roots = candidates;
         }
 
         // Read Electron's published fuse metadata. Unknown configurations are never changed.
@@ -161,20 +159,33 @@ namespace Ee2JP {
             r.kind = code; r.reason = message; return r;
         }
 
-        Report Execute(string mode, Report previous) {
+        Report Execute(string mode, Report previous, string selected) {
             var r = new Report {phase="start", kind="unknown"};
             try {
-                foreach (string dir in roots) {
-                    if (String.IsNullOrEmpty(dir)) continue;
-                    string d = Path.Combine(dir,"Exiled Exchange 2");
-                    if (File.Exists(Path.Combine(d,Exe))) { r.root = d; break; }
-                }
-                if (r.root == null) return Error(r,"missing","標準インストール先に EE2 が見つかりません。");
-                string exe = Path.Combine(r.root,Exe);
-                r.version = FileVersionInfo.GetVersionInfo(exe).FileVersion;
+                r.root=selected==null ? Installations.Detect(local,roots) : Installations.LocalFolder(selected);
+                if (r.root==null) return Error(r, selected==null?"missing":"folder",
+                    selected==null?"登録先と標準の場所に本体がありません。":"選択したフォルダーを開けません。");
                 r.running = Running();
-                if (!File.Exists(Path.Combine(r.root,"resources","app.asar")))
-                    return Error(r,"damaged","EE2 の resources\\app.asar が見つかりません。");
+                if (mode=="check" && selected!=null && !File.Exists(Path.Combine(r.root,Exe))) {
+                    var file=Portable.Find(r.root);
+                    if (file==null) return Error(r,"folder","本体または公式ポータブル版の exe がありません。");
+                    r.root=Portable.Destination(file);
+                    r.version=FileVersionInfo.GetVersionInfo(file).FileVersion;
+                    if (!Directory.Exists(r.root) && !File.Exists(r.root)) {
+                        r.portableFile=file;
+                        using(var input=File.OpenRead(file)) r.portableDigest=Portable.Digest(input);
+                        r.kind="portable";
+                        return r;
+                    }
+                    if (Installations.LocalFolder(r.root)==null || !File.Exists(Path.Combine(r.root,Portable.Shortcut)))
+                        return Error(r,"collision","展開先に別のファイルまたはフォルダーがあります。");
+                }
+                var exe=Path.Combine(r.root,Exe);
+                r.portable=File.Exists(Path.Combine(r.root,Portable.Shortcut));
+                string version=Installations.Validate(r.root);
+                if (r.version!=null && version!=r.version)
+                    return Error(r,"collision","展開先のバージョンが一致しません。");
+                r.version=version;
                 foreach (var f in new[] {"bridge.cjs","direct.cjs","archive.cjs","localize.cjs","display.cjs","release.json"})
                     if (!File.Exists(Path.Combine(tool,"lib",f)))
                         return Error(r,"tool","同梱ファイルがありません。 " + f);
@@ -200,6 +211,7 @@ namespace Ee2JP {
                     StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
                 };
                 start.EnvironmentVariables["EE2JP_EXE"] = exe;
+                start.EnvironmentVariables["EE2JP_ROOT"] = r.root;
                 start.EnvironmentVariables["LOCALAPPDATA"] = local;
                 start.EnvironmentVariables["ELECTRON_RUN_AS_NODE"] = "1";
                 start.EnvironmentVariables["ELECTRON_NO_ASAR"] = "1";
@@ -216,22 +228,36 @@ namespace Ee2JP {
                     if (result.HasPreview && !PatchRelease.Matches(result.targetRelease))
                         return Error(r,"tool","実行ファイルと表示処理のバージョンが異なります。");
                     result.root = r.root;
+                    result.portable = r.portable;
                     if (String.IsNullOrEmpty(result.version)) result.version = r.version;
                     result.running = Running();
                     return result;
                 }
-            } catch (UnauthorizedAccessException e) { return Error(r,"permission",e.Message); }
+            } catch (InvalidDataException e) { return Error(r,"folder",e.Message); }
+              catch (UnauthorizedAccessException e) { return Error(r,"permission",e.Message); }
               catch (IOException e) { return Error(r,"locked",e.Message); }
               catch (Exception e) { return Error(r,"runtime",e.Message); }
         }
 
-        public Report Run(string mode, Report previous) {
+        public Report Run(string mode, Report previous, string selected) {
             using (var mutex = new Mutex(false, @"Local\EE2-JP-PricePatch-5")) {
                 bool owner;
                 try { owner = mutex.WaitOne(0); } catch (AbandonedMutexException) { owner = true; }
                 if (!owner) return Error(new Report(),"other","別の画面で処理中です。");
                 try {
-                    var r = Execute(mode,previous);
+                    if (mode=="extract") {
+                        if (previous==null || !previous.CanExtract || selected==null ||
+                            !Installations.Same(Path.GetDirectoryName(previous.portableFile),Installations.LocalFolder(selected)))
+                            return Error(new Report(),"changed","展開するフォルダーを確認してください。");
+                        try {
+                            Portable.Extract(previous);
+                        } catch (Exception e) {
+                            var failed=new Report {root=selected,version=previous.version};
+                            return Error(failed,e is UnauthorizedAccessException ? "permission" : "extract",e.Message);
+                        }
+                        return Execute("check",null,previous.root);
+                    }
+                    var r = Execute(mode,previous,selected);
                     if (mode == "check") {
                         if (previous!=null && previous.Chosen && previous.hash==r.hash && previous.root==r.root && r.HasPreview) {
                             r.compact=previous.compact;
@@ -241,7 +267,8 @@ namespace Ee2JP {
                         return r;
                     }
                     // Always read the on-disk state again. Never claim success based on a button click.
-                    var fresh = Execute("check",null);
+                    if (r.root==null || previous==null || !Installations.Same(r.root,previous.root)) return r;
+                    var fresh = Execute("check",null,previous.root);
                     if (r.kind=="applied" || r.kind=="restored" || r.kind=="current" || r.kind=="clean") {
                         if (r.hash == fresh.hash) fresh.lastOperation = r.kind;
                         else if (fresh.hash != null) return Error(fresh,"changed","実行後に EE2 のファイルが変わりました。");

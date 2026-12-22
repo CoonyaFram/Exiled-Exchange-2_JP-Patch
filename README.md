@@ -38,21 +38,24 @@
 
 ## 使い方
 
-標準の場所にインストールした Exiled Exchange 2 と .NET Framework 4.8 が必要です。ポータブル版は非対応です。
+Windows 版の Exiled Exchange 2 と .NET Framework 4.8 が必要です。
 
 1. [最新版の「Assets」](https://github.com/CoonyaFram/Exiled-Exchange-2_JP-Patch/releases/latest) から `EE2-JP-Windows-` で始まる ZIP をダウンロードし、すべて展開します。
 2. タスクトレイから Exiled Exchange 2 を終了し、`EE2-JP.exe` を開きます。
-3. [プレビュー](docs/ready.png)を確認して **「日本語化を適用」→「適用する」** を押します。初期設定は「Yu Gothic UI Semibold」と「通常表示」です。
+3. [対象フォルダーとプレビュー](docs/ready.png)を確認し、**「日本語化を適用」→「適用する」** を押します。初期設定は「Yu Gothic UI Semibold」と「通常表示」です。
 
-次回からは、いつもどおり Exiled Exchange 2 だけを起動してください。
+**インストール版**は、Windows の登録先と標準の場所から自動検出します。別の場所を使う場合は「フォルダーを選択」で `Exiled Exchange 2.exe` があるフォルダーを指定します。適用後はいつものショートカットで起動できます。
+
+**ポータブル版**は、手順 3 の前に「フォルダーを選択」で[公式配布](https://github.com/Kvan7/Exiled-Exchange-2/releases)の `Exiled-Exchange-2-<バージョン>.exe` があるフォルダーを指定し、[「ポータブル版を展開」](docs/portable.png)→「展開する」を押します。適用後は**展開先の「Exiled Exchange 2 (Portable)」**から起動してください。元の配布ファイルは変更されません。
 
 > `EE2-JP.exe` は未署名です。警告が出た場合は実行を中止し、配布元とファイルを確認してください。
 
 ## 更新と復元
 
-Exiled Exchange 2 を終了してから操作してください。
+Exiled Exchange 2 を終了してから操作してください。手動で指定した場合は、ツールを開くたびに同じフォルダーを選び直します。
 
 - **Exiled Exchange 2 の更新後**　`EE2-JP.exe` を開き、「未適用」なら[前回の設定](docs/remembered.png)を確認して再度適用します。[アップデートを求められた場合](docs/update.png)は、最新版のパッチを確認してください。
+- **ポータブル版の更新**　新しい配布ファイルをダウンロードし、同じ手順で新しいバージョンを展開して適用します。
 - **表示の変更**　[フォントや表示形式を選び直し](docs/change.png)、「変更を再適用」→「適用する」を押します。
 - **パッチの更新**　新しい ZIP を別のフォルダーに展開し、`EE2-JP.exe` で[更新先](docs/upgrade.png)を確認して再適用します。適用中のフォントと表示形式を引き継ぎます。
 - **パッチの解除**　ツールと確認画面でそれぞれ「元に戻す」を押します。
