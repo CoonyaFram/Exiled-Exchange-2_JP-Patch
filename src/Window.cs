@@ -15,7 +15,7 @@ using System.Windows.Shapes;
 [assembly: AssemblyTitle("EE2 日本語化ツール")]
 [assembly: AssemblyProduct("EE2-JP")]
 [assembly: AssemblyDescription("Exiled Exchange 2 の価格チェックに日本語の通貨名を表示する非公式ツール")]
-[assembly: AssemblyVersion("5.7.0.0")]
+[assembly: AssemblyVersion("5.8.0.0")]
 
 namespace Ee2JP {
     // WPF Glyphs can load a pack URI directly. Keep the installed game's
@@ -83,11 +83,29 @@ namespace Ee2JP {
             View.MaxHeight = SystemParameters.WorkArea.Height;
             View.MaxWidth = SystemParameters.WorkArea.Width;
             Btn("Refresh").Click += (s,e) => Begin("check");
+            Btn("ChangeFolder").Click += (s,e) => PickFolder(null);
             Btn("Browse").Click += (s,e) => Browse();
-            Btn("Automatic").Click += (s,e) => SelectFolder(null);
+            Btn("Back").Click += (s,e) => Back();
+            var drop=Get<Grid>("DropZone");
+            drop.PreviewDragOver += (s,e) => {
+                bool ok=!busy && e.Data.GetDataPresent(DataFormats.FileDrop) &&
+                    (e.AllowedEffects & DragDropEffects.Copy)!=0;
+                e.Effects=ok ? DragDropEffects.Copy : DragDropEffects.None;
+                HighlightDrop(ok);
+                e.Handled=true;
+            };
+            drop.DragLeave += (s,e) => HighlightDrop(false);
+            drop.PreviewDrop += (s,e) => {
+                e.Handled=true;
+                HighlightDrop(false);
+                if (busy || !Picking) return;
+                var paths=e.Data.GetData(DataFormats.FileDrop) as string[];
+                if (paths!=null && paths.Length==1) SelectFolder(paths[0]);
+                else Text("PickerHint").Text="フォルダーを1つだけ選んでください。";
+            };
             Btn("OpenFolder").Click += (s,e) => {
                 if (busy || state==null || dialog!=null) return;
-                var folder=state.CanExtract ? selectedFolder : state.root;
+                var folder=state.root;
                 try {
                     if (Installations.LocalFolder(folder)==null) { Begin("check"); return; }
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) {UseShellExecute=true});
@@ -96,7 +114,7 @@ namespace Ee2JP {
             BuildFontPicker();
             Get<RadioButton>("Full").Checked += (s,e) => Choose(false);
             Get<RadioButton>("Compact").Checked += (s,e) => Choose(true);
-            Btn("Apply").Click += (s,e) => OpenDialog(state!=null && state.CanExtract ? "extract" : "apply");
+            Btn("Apply").Click += (s,e) => OpenDialog("apply");
             Btn("Restore").Click += (s,e) => OpenDialog("restore");
             Btn("Details").Click += (s,e) => OpenDialog("details");
             Btn("CopyError").Click += (s,e) => Copy(Btn("CopyError"));
@@ -105,11 +123,12 @@ namespace Ee2JP {
                 if (dialog=="details") { Copy(Btn("Proceed")); return; }
                 var action=dialog;
                 CloseDialog();
-                if (action=="apply" || action=="restore" || action=="extract") Begin(action);
+                if (action=="apply" || action=="restore") Begin(action);
             };
             View.PreviewKeyDown += (s,e) => {
                 if (e.Key==Key.Escape && dialog!=null) { CloseDialog(); e.Handled=true; }
-                if (e.Key==Key.F5 && dialog==null && !busy) { Begin("check"); e.Handled=true; }
+                else if (e.Key==Key.Escape && Picking) { Back(); e.Handled=true; }
+                if (e.Key==Key.F5 && dialog==null && !busy && (!Picking || state==null)) { Begin("check"); e.Handled=true; }
             };
             View.Closing += (s,e) => { if (busy) e.Cancel=true; };
             View.Closed += (s,e) => { closed=true; priceTypeface.Dispose(); };
@@ -121,13 +140,39 @@ namespace Ee2JP {
         bool closed;
         internal void Begin(string mode) { if (!busy && dialog==null) Pending = Execute(mode); }
 
+        bool Picking { get { return Get<StackPanel>("FolderPage").Visibility==Visibility.Visible; } }
+        void HighlightDrop(bool active) {
+            Get<Rectangle>("DropOutline").Stroke=BrushOf(active ? "#F1C77F" : "#526A87");
+            Text("DropHint").Text=active ? "ここにドロップ" : "または、ここにフォルダーをドロップ";
+        }
+        void PickFolder(Report problem) {
+            if (busy || dialog!=null) return;
+            Get<StackPanel>("MainPage").Visibility=Visibility.Collapsed;
+            Get<StackPanel>("FolderPage").Visibility=Visibility.Visible;
+            Get<ScrollViewer>("PageScroll").ScrollToTop();
+            Btn("Refresh").Visibility=state==null ? Visibility.Visible : Visibility.Collapsed;
+            Btn("Back").Visibility=state==null ? Visibility.Collapsed : Visibility.Visible;
+            Btn("Back").IsEnabled=Btn("Browse").IsEnabled=Btn("Refresh").IsEnabled=true;
+            Text("PickerTitle").Text=problem==null ? "本体フォルダーを選択" :
+                problem.kind=="missing" ? "本体が見つかりません" : "このフォルダーは使えません";
+            Text("PickerTitle").Foreground=BrushOf(problem==null ? "#F1F4FA" : "#F4C783");
+            Text("PickerHint").Text="Exiled Exchange 2.exe と resources があるフォルダーを選んでください。";
+            HighlightDrop(false);
+            Btn("Browse").Focus();
+        }
+        void Back() {
+            if (busy || !Picking || state==null) return;
+            Show(state);
+            Btn("ChangeFolder").Focus();
+        }
+
         sealed class Owner : System.Windows.Forms.IWin32Window {
             public IntPtr Handle {get;set;}
         }
         void Browse() {
             if (busy || dialog!=null) return;
             using (var picker=new System.Windows.Forms.FolderBrowserDialog()) {
-                picker.Description="公式の Exiled Exchange 2 本体、またはポータブル版の exe があるフォルダーを選んでください。";
+                picker.Description="Exiled Exchange 2 の exe が入ったフォルダー";
                 picker.ShowNewFolderButton=false;
                 if (selectedFolder!=null && Directory.Exists(selectedFolder)) picker.SelectedPath=selectedFolder;
                 var owner=new Owner {Handle=new System.Windows.Interop.WindowInteropHelper(View).Handle};
@@ -135,40 +180,40 @@ namespace Ee2JP {
             }
         }
         internal void SelectFolder(string folder) {
-            if (busy || dialog!=null) return;
-            selectedFolder=folder;
-            state=null;
-            Text("LocationPath").Text=folder ?? "確認中…";
-            Begin("check");
+            if (busy || dialog!=null || String.IsNullOrWhiteSpace(folder)) return;
+            Pending=Execute("check",folder);
         }
 
-        async Task Execute(string mode) {
-            if (mode!="check" && (state==null ||
-                !(mode=="apply" && state.CanApply || mode=="restore" && state.CanRestore ||
-                  mode=="extract" && state.CanExtract))) return;
+        async Task Execute(string mode,string candidate=null) {
+            if (mode!="check" && (Picking || state==null ||
+                !(mode=="apply" && state.CanApply || mode=="restore" && state.CanRestore))) return;
             busy=true;
             Get<Border>("ModePicker").IsEnabled=false;
             Get<Panel>("FontPicker").IsEnabled=false;
-            foreach (string k in new[]{"Apply","Restore","Refresh","Details","CopyError","Browse","Automatic","OpenFolder"}) Btn(k).IsEnabled=false;
+            foreach (string k in new[]{"Apply","Restore","Refresh","Details","CopyError","Browse","Back","ChangeFolder","OpenFolder"}) Btn(k).IsEnabled=false;
             Get<ProgressBar>("Progress").Visibility=Visibility.Visible;
-            string verb = mode=="extract" ? "ポータブル版を展開しています" :
-                mode=="apply" && state.SaveOnly ? "表示設定を保存しています" :
-                mode=="apply" ? "日本語化を適用しています" :
-                mode=="restore" ? "元の状態に戻しています" : "状態を確認しています";
-            SetHeading(new Status(verb,mode=="check" ? "EE2 のバージョンとパッチの状態を調べています。" :
-                "処理後にファイルを再確認します。完了まで EE2 は起動しないでください。","#A1C4FA","M18,8 A8,8 0 1 0 17,15 M18,2 L18,8 12,8"));
-            var prev = state;
-            var folder=selectedFolder;
+            string verb=mode=="apply" ? (state.SaveOnly ? "設定を保存中…" : "適用中…") :
+                mode=="restore" ? "復元中…" : "確認中…";
+            if (Picking) Text("DropHint").Text="本体を確認中…";
+            SetHeading(new Status(verb,mode=="check" ? "" : "完了まで本体を起動しないでください。",
+                "#A1C4FA","M18,8 A8,8 0 1 0 17,15 M18,2 L18,8 12,8"));
+            var prev=candidate==null ? state : null;
+            var folder=candidate ?? selectedFolder;
             var status = new Report();
             var dispatcher=View.Dispatcher;
             try { status = await Task.Run(() => worker(mode,prev,folder)).ConfigureAwait(false); }
             catch(Exception e) { status=new Report {kind="runtime",reason=e.Message}; }
             await dispatcher.InvokeAsync(() => {
                 busy=false;
-                if (!closed) {
-                    if (folder!=null && status.portable && status.root!=null) selectedFolder=status.root;
-                    Show(status);
+                if (closed) return;
+                if (status.kind=="folder" || status.kind=="missing") {
+                    // A rejected pick can be cancelled without replacing the last good target.
+                    if (candidate==null) { state=null; selectedFolder=null; }
+                    PickFolder(status);
+                    return;
                 }
+                selectedFolder=status.manualFolder ?? folder;
+                Show(status);
             });
         }
 
@@ -176,6 +221,7 @@ namespace Ee2JP {
             Text("TitleText").Text=s.Title;
             Text("TitleText").Foreground=BrushOf(s.Color);
             Text("Hint").Text=s.Hint;
+            Text("Hint").Visibility=String.IsNullOrEmpty(s.Hint) ? Visibility.Collapsed : Visibility.Visible;
             Get<Border>("Badge").Background=BrushOf("#20"+s.Color.Substring(1));
             Get<System.Windows.Shapes.Path>("Symbol").Data=Geometry.Parse(s.Icon);
             Get<System.Windows.Shapes.Path>("Symbol").Stroke=BrushOf(s.Color);
@@ -248,18 +294,21 @@ namespace Ee2JP {
         }
 
         internal void Show(Report r) {
-            var folder=r.CanExtract ? selectedFolder : r.root ?? selectedFolder;
-            Text("LocationLabel").Text=r.CanExtract ? "ポータブル版　·　展開前" :
-                r.portable ? "対象フォルダー　·　ポータブル版" :
-                selectedFolder==null ? "対象フォルダー　·　自動検出" : "対象フォルダー　·　手動選択";
+            if (Picking) Get<ScrollViewer>("PageScroll").ScrollToTop();
+            Get<StackPanel>("MainPage").Visibility=Visibility.Visible;
+            Get<StackPanel>("FolderPage").Visibility=Visibility.Collapsed;
+            Btn("Back").Visibility=Visibility.Collapsed;
+            Btn("Refresh").Visibility=Visibility.Visible;
+            var folder=r.root ?? selectedFolder;
+            Text("LocationLabel").Text="本体フォルダー"+
+                (r.folderSaveFailed ? "　·　場所を保存できませんでした" : "");
             var path=folder ?? "見つかりません";
-            if (path.Length>(selectedFolder==null ? 58 : 42) && path.LastIndexOf('\\')>3)
+            if (path.Length>60 && path.LastIndexOf('\\')>3)
                 path=path.Substring(0,3)+"…"+path.Substring(path.LastIndexOf('\\'));
             Text("LocationPath").Text=path;
             Btn("OpenFolder").ToolTip=folder==null ? null : folder+"\nフォルダーを開く";
             Btn("OpenFolder").IsEnabled=folder!=null && Directory.Exists(folder);
-            Btn("Automatic").Visibility=selectedFolder==null?Visibility.Collapsed:Visibility.Visible;
-            Btn("Automatic").IsEnabled=Btn("Browse").IsEnabled=true;
+            Btn("ChangeFolder").IsEnabled=true;
             // A clean installation must start on an enabled choice. Keep applied settings on upgrades.
             bool missing=r.kind=="ready" && !available.ContainsKey(r.SelectedFont.Id);
             if (missing) {
@@ -273,9 +322,9 @@ namespace Ee2JP {
             foreach (RadioButton item in fonts.Children)
                 item.IsChecked=r.HasPreview && item.Tag==r.SelectedFont;
             Text("FontHint").Text=!r.HasPreview ? "" :
-                !available.ContainsKey(r.SelectedFont.Id) ? "未導入のため代替書体で表示します" :
-                missing ? "未導入のため別の書体を選択しました" :
-                r.patch=="on" && !r.SameVersion ? "適用中　"+r.AppliedFontCaption : "数字の書体は変わりません";
+                !available.ContainsKey(r.SelectedFont.Id) ? "代替フォントで表示中" :
+                missing ? "使用できるフォントを選択しました" :
+                r.patch=="on" && !r.SameVersion ? "適用中　"+r.AppliedFontCaption : "";
             Get<Border>("ModePicker").IsEnabled=r.HasPreview;
             Get<RadioButton>("Full").IsChecked=r.HasPreview && !r.compact;
             Get<RadioButton>("Compact").IsChecked=r.HasPreview && r.compact;
@@ -294,11 +343,10 @@ namespace Ee2JP {
             Text("Advice").Text=s.Advice ?? "";
             SetRows(r);
             Btn("CopyError").Content="診断情報をコピー";
-            Btn("CopyError").Visibility=r.CanExtract ? Visibility.Collapsed : Visibility.Visible;
             Btn("CopyError").IsEnabled=Btn("Details").IsEnabled=Btn("Refresh").IsEnabled=true;
-            Btn("Apply").Content=r.CanExtract ? "ポータブル版を展開" : r.SaveOnly ? "設定を保存" : r.Downgrade ? "旧版を適用" : r.kind=="outdated" || r.SelectionChanged ? "変更を再適用" :
+            Btn("Apply").Content=r.SaveOnly ? "設定を保存" : r.Downgrade ? "旧版を適用" : r.kind=="outdated" || r.SelectionChanged ? "変更を再適用" :
                 r.kind=="current" ? "適用済み" : "日本語化を適用";
-            Btn("Apply").IsEnabled=r.CanApply || r.CanExtract;
+            Btn("Apply").IsEnabled=r.CanApply;
             Btn("Restore").IsEnabled=r.CanRestore;
             if (r.CanRestore && !r.CanApply) {
                 Btn("Restore").Background=BrushOf("#31465A");
@@ -385,7 +433,6 @@ namespace Ee2JP {
             text.AppendLine("バックアップ　"+Status.Backup(r));
             text.AppendLine("判定　"+r.kind+" / "+(r.phase??"start"));
             if (!String.IsNullOrWhiteSpace(r.reason)) text.AppendLine("詳細　"+r.reason);
-            if (r.portableFile!=null) text.AppendLine("配布ファイル　"+r.portableFile);
             if (r.root!=null) text.AppendLine("\n対象フォルダー　"+r.root);
             if (r.backupPath!=null && r.backup=="verified") text.AppendLine("保存先　"+r.backupPath);
             if (r.hash!=null) text.AppendLine("SHA-256　"+r.hash);
@@ -397,42 +444,29 @@ namespace Ee2JP {
             catch { button.Content="コピーに失敗"; }
         }
         void OpenDialog(string mode) {
-            if (busy || dialog!=null || state==null) return;
-            if (mode=="apply" && !state.CanApply || mode=="restore" && !state.CanRestore ||
-                mode=="extract" && !state.CanExtract) return;
+            if (busy || Picking || dialog!=null || state==null) return;
+            if (mode=="apply" && !state.CanApply || mode=="restore" && !state.CanRestore) return;
             dialog=mode;
             Get<ScrollViewer>("PromptScroll").ScrollToTop();
             bool details=mode=="details", apply=mode=="apply";
             returnFocus=Btn(details?"Details":mode=="restore"?"Restore":"Apply");
             Get<StackPanel>("Base").IsEnabled=false;
-            Text("Prompt").Text=details?"詳細情報":!apply?"適用前の状態に戻しますか？":
-                state.Downgrade?"古いバージョンに戻しますか？":state.DisplayMode+"で適用しますか？";
+            Text("Prompt").Text=details?"詳細":!apply?"元に戻しますか？":
+                state.Downgrade?"旧版に戻しますか？":state.DisplayMode+"で適用しますか？";
             Text("PromptBody").Visibility=details?Visibility.Collapsed:Visibility.Visible;
-            Text("PromptBody").Text="Exiled Exchange 2  v"+state.version+"\n"+
-                "適用中のパッチ　"+state.AppliedInfo+"\n"+
-                (apply ? "適用後のパッチ　"+PatchRelease.Included : "復元後のパッチ　未適用")+"\n\n"+(apply?
-                "日本語フォント　"+state.SelectedFont.Caption+"\n"+
-                "価格欄の表示例　"+PriceExample(state,0)+"　／　"+PriceExample(state,1)+"\n"+
-                (state.patch=="on" ? "最初のバックアップを残したまま、表示を更新します。" :
-                 "元のファイルをバックアップしてから、通貨名を日本語にします。"):
-                "このバージョンのバックアップを照合し、価格欄を元の表示に戻します。EE2 の設定はそのままです。");
             Get<TextBox>("ReportBox").Margin=new Thickness(0,14,0,0);
             Get<TextBox>("ReportBox").Visibility=details?Visibility.Visible:Visibility.Collapsed;
             Get<TextBox>("ReportBox").Text=details?Diagnostics():"";
             Btn("Cancel").Content=details?"閉じる":"キャンセル";
             Btn("Proceed").Content=details?"診断情報をコピー":!apply?"元に戻す":state.Downgrade?"旧版を適用":"適用する";
             if (apply && state.SaveOnly) {
-                Text("Prompt").Text="適用中の表示設定を保存しますか？";
-                Text("PromptBody").Text=state.Selection+"\n\n"+@"保存先　%LOCALAPPDATA%\EE2-JP-Backups\display.json"+
-                    "\n\n本体の更新でパッチが外れたときに、この設定を読み込みます。";
+                Text("Prompt").Text="表示設定を保存しますか？";
+                Text("PromptBody").Text=state.Selection+"\n\n"+@"保存先　%LOCALAPPDATA%\EE2-JP-Backups\display.json";
                 Btn("Proceed").Content="保存する";
-            } else if (mode=="extract") {
-                Text("Prompt").Text="ポータブル版を展開しますか？";
-                Text("PromptBody").Text="配布ファイル\n"+System.IO.Path.GetFileName(state.portableFile)+
-                    "\n\n展開先\n"+state.root+"\n\n元の exe はそのまま残ります。展開後に日本語化を適用してください。";
-                Btn("Proceed").Content="展開する";
             } else if (!details) {
-                Text("PromptBody").Text="対象　"+state.root+"\n\n"+Text("PromptBody").Text;
+                var change=state.AppliedInfo+"  →  "+(apply ? PatchRelease.Included.ToString() : "未適用");
+                Text("PromptBody").Text="対象　"+state.root+"\n\nExiled Exchange 2  v"+state.version+"\n"+change+
+                    (apply ? "\n"+state.Selection+"\n"+PriceExample(state,0)+"　／　"+PriceExample(state,1) : "");
             }
             Get<Grid>("Dialog").Visibility=Visibility.Visible;
             Btn("Cancel").Focus();

@@ -12,7 +12,7 @@
 
 ## 回帰テスト
 
-テストの実行には Node.js 22 または 24 を使用します。Windows では .NET Framework の C# コンパイラも使い、フォルダーの検出、ポータブル版の判定、展開前のファイル一覧の検証を行います。
+テストの実行には Node.js 22 または 24 を使用します。Windows では .NET Framework の C# コンパイラも使い、適用先の保存と自動検出、フォルダー選択から適用確認までの画面遷移を検証します。
 
 ```powershell
 node --test ./tests/patch.test.cjs
@@ -27,7 +27,7 @@ node --test ./tests/patch.test.cjs
 3. テストを実行し、PowerShell 7 で下記のように対象バージョンの ZIP を検証します。
 
 ```powershell
-$tag = 'v5.7.0'  # ビルドするバージョンに合わせて変更
+$tag = 'v5.8.0'  # ビルドするバージョンに合わせて変更
 ./scripts/package.ps1 -Tag $tag
 Get-FileHash -Algorithm SHA256 -LiteralPath "./dist/EE2-JP-Windows-$tag.zip"
 ```

@@ -113,9 +113,29 @@
    <Setter Property="Background" Value="#1B2737"/><Setter Property="CornerRadius" Value="11"/>
    <Setter Property="BorderBrush" Value="#2F3D51"/><Setter Property="BorderThickness" Value="1"/>
   </Style>
+  <Style x:Key="FolderIcon" TargetType="Path">
+   <Setter Property="Width" Value="21"/><Setter Property="Height" Value="17"/>
+   <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Stretch" Value="Uniform"/>
+   <Setter Property="Fill" Value="#F1C77F"/>
+   <Setter Property="Data" Value="M0 3 Q0 1 2 1 H8 L11 4 H19 Q21 4 21 6 V7 H0 Z M0 8 H21 V16 Q21 18 19 18 H2 Q0 18 0 16 Z"/>
+  </Style>
+  <Style x:Key="Branch" TargetType="Path">
+   <Setter Property="Stroke" Value="#748AA4"/><Setter Property="StrokeThickness" Value="1.3"/>
+   <Setter Property="Data" Value="M1 0 V15 H13"/><Setter Property="Margin" Value="9,0,6,0"/>
+   <Setter Property="VerticalAlignment" Value="Top"/>
+  </Style>
+  <Style x:Key="ExampleFolder" TargetType="Border">
+   <Setter Property="Background" Value="#39342C"/><Setter Property="BorderBrush" Value="#896D43"/>
+   <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="6"/>
+   <Setter Property="Padding" Value="10,7"/>
+  </Style>
+  <Style x:Key="FolderName" TargetType="TextBlock">
+   <Setter Property="Margin" Value="9,0,0,0"/><Setter Property="Foreground" Value="#FFDB9C"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
  </Window.Resources>
  <Grid Name="Surface" Background="#111925">
-  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+  <ScrollViewer Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel Name="Base">
     <Grid Margin="26,12,26,10">
      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -135,22 +155,60 @@
        <TextBlock Text="再確認"/>
       </StackPanel>
      </Button>
+     <Button Name="Back" Grid.Column="2" Content="戻る" Height="35" MinWidth="90" Visibility="Collapsed"/>
     </Grid>
+    <StackPanel Name="FolderPage" Margin="26,8,26,24" Visibility="Collapsed">
+     <TextBlock Name="PickerTitle" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
+     <TextBlock Name="PickerHint" Foreground="#C5D2E2" TextWrapping="Wrap" Margin="0,5,0,16"/>
+     <Grid Name="DropZone" Background="Transparent" AllowDrop="True">
+      <Rectangle Name="DropOutline" RadiusX="10" RadiusY="10" Stroke="#526A87" StrokeThickness="1.3" StrokeDashArray="5 3" Fill="#152132"/>
+      <Grid Margin="20,21">
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="32"/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <StackPanel VerticalAlignment="Center">
+        <Border Style="{StaticResource ExampleFolder}">
+         <StackPanel Orientation="Horizontal">
+          <Path Style="{StaticResource FolderIcon}"/>
+          <TextBlock Style="{StaticResource FolderName}" Text="Exiled Exchange 2"/>
+         </StackPanel>
+        </Border>
+        <DockPanel Margin="10,0,0,0">
+         <Path Style="{StaticResource Branch}" Data="M1,0 V42 H13 M1,16 H13"/>
+         <StackPanel>
+          <TextBlock Margin="0,6,0,0" Text="Exiled Exchange 2.exe" FontFamily="Segoe UI" FontSize="14" Foreground="#D6E3F6"/>
+          <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+           <Path Style="{StaticResource FolderIcon}" Fill="#92A7BF" Width="15" Height="12"/>
+           <TextBlock Margin="6,0,0,0" Style="{StaticResource Fine}" Text="resources"/>
+          </StackPanel>
+         </StackPanel>
+        </DockPanel>
+       </StackPanel>
+       <Border Grid.Column="1" Width="1" Background="#314358"/>
+       <StackPanel Grid.Column="2" VerticalAlignment="Center">
+        <Button Name="Browse" Content="フォルダーを選択" Style="{StaticResource Gold}" MinWidth="180" HorizontalAlignment="Center"/>
+        <TextBlock Name="DropHint" HorizontalAlignment="Center" Margin="0,9,0,0" Style="{StaticResource Fine}" Text="または、ここにフォルダーをドロップ"/>
+       </StackPanel>
+      </Grid>
+     </Grid>
+    </StackPanel>
+    <StackPanel Name="MainPage">
     <Border Style="{StaticResource Panel}" Margin="26,0,26,0">
      <StackPanel>
       <Grid Margin="18,10,15,10">
-       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
        <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-        <TextBlock Name="LocationLabel" Style="{StaticResource Fine}" Text="対象フォルダー　·　自動検出"/>
+        <TextBlock Name="LocationLabel" Style="{StaticResource Fine}" Text="本体フォルダー"/>
         <Button Name="OpenFolder" Height="23" Margin="-2,0,0,0" Padding="2,0" BorderThickness="0" Background="Transparent"
           HorizontalContentAlignment="Left" AutomationProperties.Name="対象フォルダーを開く" IsEnabled="False">
          <TextBlock Name="LocationPath" Text="確認中…" Foreground="#A6D0FF" TextTrimming="CharacterEllipsis" FontSize="13"/>
         </Button>
        </StackPanel>
-       <Button Name="Automatic" Grid.Column="1" Content="自動検出" Height="34" Padding="10,0" FontSize="13"
-        Margin="0,0,7,0" ToolTip="Windows の登録先と標準の場所を検索" Visibility="Collapsed"/>
-       <Button Name="Browse" Grid.Column="2" Content="フォルダーを選択" Height="34" Padding="12,0" FontSize="13"
-        ToolTip="本体または公式ポータブル版の exe があるフォルダーを選択" IsEnabled="False"/>
+       <Button Name="ChangeFolder" Grid.Column="1" Height="34" Padding="12,0" FontSize="13" IsEnabled="False"
+         ToolTip="インストール先を選択">
+        <StackPanel Orientation="Horizontal">
+         <Path Style="{StaticResource FolderIcon}" Width="17" Height="14" Margin="0,0,8,0"/>
+         <TextBlock Text="フォルダーを変更"/>
+        </StackPanel>
+       </Button>
       </Grid>
       <Border Background="#2F3D51" Height="1"/>
       <Grid Margin="20,11,20,10" MinHeight="54">
@@ -160,8 +218,8 @@
          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M3,10 L18,10"/>
        </Border>
        <StackPanel Grid.Column="1">
-        <TextBlock Name="TitleText" Text="状態を確認しています" FontWeight="Bold" FontSize="20" TextWrapping="Wrap"/>
-        <TextBlock Name="Hint" Text="インストール先とパッチの状態を調べています。" Margin="0,5,0,0" LineHeight="21" TextWrapping="Wrap" Foreground="#C3D0E0"/>
+        <TextBlock Name="TitleText" Text="確認中…" FontWeight="Bold" FontSize="20" TextWrapping="Wrap"/>
+        <TextBlock Name="Hint" Margin="0,5,0,0" LineHeight="21" TextWrapping="Wrap" Foreground="#C3D0E0"/>
        </StackPanel>
       </Grid>
       <Grid Height="2"><Border Background="#2F3D51" Height="1"/><ProgressBar Name="Progress" IsIndeterminate="True" Background="#2F3D51" BorderThickness="0" Foreground="#E8BD73"/></Grid>
@@ -188,12 +246,12 @@
       <Border Background="#2F3D51" Height="1" Margin="21,0"/>
       <UniformGrid Columns="3" Margin="0,12,0,14">
        <StackPanel Margin="22,0,10,0">
-        <TextBlock Style="{StaticResource Fine}">EE2 バージョン</TextBlock>
+        <TextBlock Style="{StaticResource Fine}">本体バージョン</TextBlock>
         <TextBlock Name="Version" Style="{StaticResource Value}" Text="—"/>
        </StackPanel>
        <Border BorderBrush="#334358" BorderThickness="1,0,1,0" Padding="21,0,8,0">
         <StackPanel>
-         <TextBlock Style="{StaticResource Fine}">EE2 起動状態</TextBlock>
+         <TextBlock Style="{StaticResource Fine}">起動状態</TextBlock>
          <TextBlock Name="ProcessState" Style="{StaticResource Value}" Text="—"/>
         </StackPanel>
        </Border>
@@ -229,8 +287,7 @@
       </Border>
      </StackPanel>
      <StackPanel Name="Help" Visibility="Collapsed">
-      <TextBlock FontSize="15" FontWeight="SemiBold" Margin="2,0,0,10" Text="次の操作"/>
-      <Border Style="{StaticResource Panel}" Background="#172232" Padding="18,15" MinHeight="116">
+      <Border Style="{StaticResource Panel}" Background="#172232" Padding="18,15">
        <StackPanel VerticalAlignment="Center">
         <TextBlock Name="Advice" TextWrapping="Wrap" LineHeight="22" Foreground="#D7E0EC"/>
         <Button Name="CopyError" Content="診断情報をコピー" HorizontalAlignment="Left" Margin="0,11,0,0" Height="32"/>
@@ -240,13 +297,14 @@
     </Grid>
     <Border Background="#141E2B" BorderBrush="#2B3849" BorderThickness="0,1,0,0" Padding="26,12,26,13">
      <Grid>
-      <Button Name="Details" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Padding="5,0" Foreground="#C3D1E4" Content="詳細を表示"/>
+      <Button Name="Details" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Padding="5,0" Foreground="#C3D1E4" Content="詳細"/>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
        <Button Name="Restore" MinWidth="116" Content="元に戻す" IsEnabled="False" Margin="0,0,10,0"/>
        <Button Name="Apply" Style="{StaticResource Gold}" Content="日本語化を適用" IsEnabled="False"/>
       </StackPanel>
      </Grid>
     </Border>
+    </StackPanel>
    </StackPanel>
   </ScrollViewer>
   <Grid Name="Dialog" Background="#BE080D17" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">

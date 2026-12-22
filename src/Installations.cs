@@ -7,6 +7,52 @@ using System.Web.Script.Serialization;
 using Microsoft.Win32;
 
 namespace Ee2JP {
+    // This preference belongs to the patch tool, separate from the display settings
+    // that are written only when a patch is applied.
+    internal sealed class FolderPreference {
+        readonly string directory, file;
+
+        public FolderPreference(string local) {
+            directory=Path.Combine(local,"EE2-JP-Backups");
+            file=Path.Combine(directory,"folder.txt");
+        }
+
+        public string Read() {
+            try {
+                if (Installations.LocalFolder(directory)==null || !Installations.PlainFile(file) ||
+                    new FileInfo(file).Length>4096) return null;
+                return Installations.LocalFolder(File.ReadAllText(file,Encoding.UTF8));
+            } catch (IOException) {} catch (UnauthorizedAccessException) {}
+              catch (ArgumentException) {} catch (NotSupportedException) {}
+              catch (System.Security.SecurityException) {}
+            return null;
+        }
+
+        public bool Save(string folder) {
+            try {
+                var path=Installations.LocalFolder(folder);
+                if (path==null || Installations.LocalFolder(Path.GetDirectoryName(directory))==null) return false;
+                if (Installations.Same(Read(),path)) return true;
+                Directory.CreateDirectory(directory);
+                if (Installations.LocalFolder(directory)==null || Directory.Exists(file) ||
+                    (File.Exists(file) && !Installations.PlainFile(file))) return false;
+                string temp=Path.Combine(directory,Guid.NewGuid().ToString("N")+".tmp");
+                using (var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                using (var writer=new StreamWriter(stream,new UTF8Encoding(false))) writer.Write(path);
+                try {
+                    if (File.Exists(file)) File.Replace(temp,file,null);
+                    else File.Move(temp,file);
+                } finally {
+                    if (File.Exists(temp)) File.Delete(temp);
+                }
+                return true;
+            } catch (IOException) {} catch (UnauthorizedAccessException) {}
+              catch (ArgumentException) {} catch (NotSupportedException) {}
+              catch (System.Security.SecurityException) {}
+            return false;
+        }
+    }
+
     internal static class Installations {
         public const string Product = "Exiled Exchange 2";
         public const string Exe = Product+".exe";

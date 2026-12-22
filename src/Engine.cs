@@ -52,9 +52,8 @@ namespace Ee2JP {
         public PatchRelease activeRelease { get; set; }
         public PatchRelease targetRelease { get; set; }
         public string root { get; set; }
-        public string portableFile, portableDigest;
-        public bool portable;
-        public bool CanExtract { get { return kind=="portable" && portableFile!=null && portableDigest!=null; } }
+        internal string manualFolder;
+        internal bool folderSaveFailed;
         public string patch { get; set; }
         public string backup { get; set; }
         public string backupPath { get; set; }
@@ -121,6 +120,7 @@ namespace Ee2JP {
     internal sealed class Engine {
         readonly string tool, local;
         readonly string[] roots;
+        readonly FolderPreference lastFolder;
         const string Exe = Installations.Exe;
 
         public Engine() : this(AppDomain.CurrentDomain.BaseDirectory,
@@ -129,6 +129,7 @@ namespace Ee2JP {
             tool = Path.GetFullPath(toolDir);
             local = Path.GetFullPath(localDir);
             roots = candidates;
+            lastFolder = new FolderPreference(local);
         }
 
         // Read Electron's published fuse metadata. Unknown configurations are never changed.
@@ -166,26 +167,9 @@ namespace Ee2JP {
                 if (r.root==null) return Error(r, selected==null?"missing":"folder",
                     selected==null?"登録先と標準の場所に本体がありません。":"選択したフォルダーを開けません。");
                 r.running = Running();
-                if (mode=="check" && selected!=null && !File.Exists(Path.Combine(r.root,Exe))) {
-                    var file=Portable.Find(r.root);
-                    if (file==null) return Error(r,"folder","本体または公式ポータブル版の exe がありません。");
-                    r.root=Portable.Destination(file);
-                    r.version=FileVersionInfo.GetVersionInfo(file).FileVersion;
-                    if (!Directory.Exists(r.root) && !File.Exists(r.root)) {
-                        r.portableFile=file;
-                        using(var input=File.OpenRead(file)) r.portableDigest=Portable.Digest(input);
-                        r.kind="portable";
-                        return r;
-                    }
-                    if (Installations.LocalFolder(r.root)==null || !File.Exists(Path.Combine(r.root,Portable.Shortcut)))
-                        return Error(r,"collision","展開先に別のファイルまたはフォルダーがあります。");
-                }
                 var exe=Path.Combine(r.root,Exe);
-                r.portable=File.Exists(Path.Combine(r.root,Portable.Shortcut));
-                string version=Installations.Validate(r.root);
-                if (r.version!=null && version!=r.version)
-                    return Error(r,"collision","展開先のバージョンが一致しません。");
-                r.version=version;
+                r.version=Installations.Validate(r.root);
+                if (selected!=null) r.manualFolder=r.root;
                 foreach (var f in new[] {"bridge.cjs","direct.cjs","archive.cjs","localize.cjs","display.cjs","release.json"})
                     if (!File.Exists(Path.Combine(tool,"lib",f)))
                         return Error(r,"tool","同梱ファイルがありません。 " + f);
@@ -228,7 +212,7 @@ namespace Ee2JP {
                     if (result.HasPreview && !PatchRelease.Matches(result.targetRelease))
                         return Error(r,"tool","実行ファイルと表示処理のバージョンが異なります。");
                     result.root = r.root;
-                    result.portable = r.portable;
+                    result.manualFolder = r.manualFolder;
                     if (String.IsNullOrEmpty(result.version)) result.version = r.version;
                     result.running = Running();
                     return result;
@@ -239,36 +223,38 @@ namespace Ee2JP {
               catch (Exception e) { return Error(r,"runtime",e.Message); }
         }
 
+        Report Check(Report previous,string selected) {
+            // Only a fresh start may fall back from a remembered folder. Never redirect
+            // an explicit selection, a refresh of a selected path, or a confirmed write.
+            bool startup=previous==null && selected==null;
+            string path=startup ? lastFolder.Read() : selected;
+            var r=Execute("check",null,path);
+            if (startup && path!=null && r.kind=="folder")
+                r=Execute("check",null,null);
+            if (!startup && r.manualFolder!=null && (previous==null || previous.folderSaveFailed))
+                r.folderSaveFailed=!lastFolder.Save(r.manualFolder);
+            if (previous!=null && previous.Chosen && previous.hash==r.hash && previous.root==r.root && r.HasPreview) {
+                r.compact=previous.compact;
+                r.font=previous.SelectedFont.Id;
+                r.Chosen=true;
+            }
+            return r;
+        }
+
         public Report Run(string mode, Report previous, string selected) {
             using (var mutex = new Mutex(false, @"Local\EE2-JP-PricePatch-5")) {
                 bool owner;
                 try { owner = mutex.WaitOne(0); } catch (AbandonedMutexException) { owner = true; }
                 if (!owner) return Error(new Report(),"other","別の画面で処理中です。");
                 try {
-                    if (mode=="extract") {
-                        if (previous==null || !previous.CanExtract || selected==null ||
-                            !Installations.Same(Path.GetDirectoryName(previous.portableFile),Installations.LocalFolder(selected)))
-                            return Error(new Report(),"changed","展開するフォルダーを確認してください。");
-                        try {
-                            Portable.Extract(previous);
-                        } catch (Exception e) {
-                            var failed=new Report {root=selected,version=previous.version};
-                            return Error(failed,e is UnauthorizedAccessException ? "permission" : "extract",e.Message);
-                        }
-                        return Execute("check",null,previous.root);
-                    }
+                    if (mode=="check") return Check(previous,selected);
+                    if (mode!="apply" && mode!="restore") return Error(new Report(),"changed","操作を確認してください。");
                     var r = Execute(mode,previous,selected);
-                    if (mode == "check") {
-                        if (previous!=null && previous.Chosen && previous.hash==r.hash && previous.root==r.root && r.HasPreview) {
-                            r.compact=previous.compact;
-                            r.font=previous.SelectedFont.Id;
-                            r.Chosen=true;
-                        }
-                        return r;
-                    }
                     // Always read the on-disk state again. Never claim success based on a button click.
                     if (r.root==null || previous==null || !Installations.Same(r.root,previous.root)) return r;
                     var fresh = Execute("check",null,previous.root);
+                    fresh.manualFolder=previous.manualFolder;
+                    fresh.folderSaveFailed=previous.folderSaveFailed;
                     if (r.kind=="applied" || r.kind=="restored" || r.kind=="current" || r.kind=="clean") {
                         if (r.hash == fresh.hash) fresh.lastOperation = r.kind;
                         else if (fresh.hash != null) return Error(fresh,"changed","実行後に EE2 のファイルが変わりました。");

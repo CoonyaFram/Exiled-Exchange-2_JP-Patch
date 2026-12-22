@@ -1,7 +1,8 @@
 'use strict';
 
 // These tests only operate on an in-memory example packaged in a fresh test folder.
-// The placeholder .exe contains plain text and is never run.
+// The placeholder .exe contains plain text and is never run. Windows tests also
+// compile local test programs to check the folder logic and off-screen WPF UI.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,8 +15,8 @@ const { localize } = require('../lib/localize.cjs');
 const labels = require('../labels.json');
 const release = require('../lib/release.json');
 
-test('a custom or portable directory must match the selected runtime exactly', () => {
-  const dir = 'D:\\ゲーム\\Exiled Exchange 2 Portable 1.0.104';
+test('a custom directory must match the selected runtime exactly', () => {
+  const dir = 'D:\\ゲーム\\Trade Tool';
   const exe = path.win32.join(dir, appName);
   const other = 'C:\\Program Files\\Exiled Exchange 2';
   assert.ok(matchesTarget(exe, dir, exe));
@@ -93,30 +94,43 @@ function fixture(t, initial = example()) {
   return { target, backupDir, exe, read, run, preview, display: path.join(backupDir, 'display.json') };
 }
 
-test('Windows folder detection and portable archive guards', { skip: process.platform !== 'win32' }, t => {
+function runWindowsTest(t, source, extra = []) {
   const { execFileSync } = require('node:child_process');
   const { exe } = fixture(t);
   const cwd = path.dirname(exe);
-  const compiler = path.join(process.env.SystemRoot, 'Microsoft.NET', 'Framework', 'v4.0.30319', 'csc.exe');
-  const check = path.join(cwd, 'InstallationTests.exe');
+  const framework = path.join(process.env.SystemRoot, 'Microsoft.NET', 'Framework', 'v4.0.30319');
+  const compiler = path.join(framework, 'csc.exe');
+  const check = path.join(cwd, 'WindowsTests.exe');
   execFileSync(compiler, ['/nologo', '/utf8output', '/codepage:65001', '/out:' + check,
-    '/r:System.Web.Extensions.dll', '/r:Microsoft.CSharp.dll', '/resource:lib\\release.json,release.json',
-    'tests\\Installations.test.cs', 'src\\Engine.cs', 'src\\Installations.cs', 'src\\Portable.cs'],
+    '/r:System.Web.Extensions.dll', '/resource:lib\\release.json,release.json',
+    'tests\\' + source, 'src\\Engine.cs', 'src\\Installations.cs', ...extra],
     { cwd: path.join(__dirname, '..'), windowsHide: true, stdio: 'inherit' });
-  execFileSync(check, [], { cwd, windowsHide: true });
+  execFileSync(check, [], { cwd, windowsHide: true, timeout: 30000, stdio: 'inherit' });
+}
+
+test('Windows folder preference, detection and startup fallback', { skip: process.platform !== 'win32' }, t => {
+  runWindowsTest(t, 'Installations.test.cs');
 });
 
-test('installed and portable copies share backups without changing the other copy', t => {
-  const installed = fixture(t), portable = fixture(t);
+test('WPF opens the picker automatically and keeps a valid selection', { skip: process.platform !== 'win32' }, t => {
+  const wpf = path.join(process.env.SystemRoot, 'Microsoft.NET', 'Framework', 'v4.0.30319', 'WPF');
+  runWindowsTest(t, 'FolderWindow.test.cs', ['/main:FolderWindowTests', '/resource:src\\Window.xaml,Window.xaml',
+    '/r:System.Xaml.dll', '/r:System.Windows.Forms.dll', '/r:' + path.join(wpf, 'WindowsBase.dll'),
+    '/r:' + path.join(wpf, 'PresentationCore.dll'), '/r:' + path.join(wpf, 'PresentationFramework.dll'),
+    'src\\Window.cs', 'src\\Status.cs']);
+});
+
+test('separate installations share backups without changing the other copy', t => {
+  const installed = fixture(t), second = fixture(t);
   const original = installed.read();
   const backupDir = installed.backupDir;
   assert.equal(installed.run('apply', { compact: false }).outcome, 'applied');
   const applied = installed.read();
-  assert.deepEqual(portable.read(), original);
-  assert.equal(portable.run('apply', { backupDir, compact: true }).outcome, 'applied');
-  assert.notDeepEqual(portable.read(), applied);
-  assert.equal(portable.run('restore', { backupDir }).outcome, 'restored');
-  assert.deepEqual(portable.read(), original);
+  assert.deepEqual(second.read(), original);
+  assert.equal(second.run('apply', { backupDir, compact: true }).outcome, 'applied');
+  assert.notDeepEqual(second.read(), applied);
+  assert.equal(second.run('restore', { backupDir }).outcome, 'restored');
+  assert.deepEqual(second.read(), original);
   assert.deepEqual(installed.read(), applied);
   assert.equal(installed.run('restore').outcome, 'restored');
   assert.deepEqual(installed.read(), original);
